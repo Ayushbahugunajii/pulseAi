@@ -7,7 +7,12 @@ export const initials = (name) => name.split(' ').map((n) => n[0]).join('').slic
 export const fmtDate = (date) =>
   date ? new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
 
-export const isOverdue = (date) => date && new Date(date) < new Date('2026-09-09');
+export const isOverdue = (date) => {
+  if (!date) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return new Date(date) < today;
+};
 
-// Maps template.icon string values (from mockData templates) to actual lucide-react components
+
 export const Icons = { Code2, Megaphone, CalendarDays, BookOpen };

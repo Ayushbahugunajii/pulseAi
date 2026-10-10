@@ -36,8 +36,12 @@ export const CardModel = {
   async updateDetails(cardId, { title, description, dueDate }) {
     await pool.query(
       "UPDATE cards SET title = ?, description = ?, due_date = ? WHERE id = ?",
-      [title, description, dueDate, cardId],
+      [title, description, dueDate || null, cardId],
     );
+    const [rows] = await pool.query("SELECT * FROM cards WHERE id = ?", [
+      cardId,
+    ]);
+    return rows[0];
   },
 
   async updatePosition(cardId, newListId, newPosition) {
@@ -49,5 +53,32 @@ export const CardModel = {
 
   async delete(cardId) {
     await pool.query("DELETE FROM cards WHERE id = ?", [cardId]);
+  },
+
+  async updateTime(cardId, minutes) {
+    await pool.query("UPDATE cards SET time_logged_minutes = ? WHERE id = ?", [
+      minutes,
+      cardId,
+    ]);
+    const [rows] = await pool.query("SELECT * FROM cards WHERE id = ?", [
+      cardId,
+    ]);
+    return rows[0];
+  },
+  async updateDetails(cardId, { title, description, dueDate }) {
+    await pool.query(
+      "UPDATE cards SET title = ?, description = ?, due_date = ? WHERE id = ?",
+      [title, description, dueDate, cardId],
+    );
+  },
+  async toggleComplete(cardId, isCompleted) {
+    await pool.query(
+      "UPDATE cards SET is_completed = ?, completed_at = ? WHERE id = ?",
+      [isCompleted, isCompleted ? new Date() : null, cardId],
+    );
+    const [rows] = await pool.query("SELECT * FROM cards WHERE id = ?", [
+      cardId,
+    ]);
+    return rows[0];
   },
 };

@@ -21,13 +21,16 @@ export default function Auth({ signup = false }) {
   // NOTE: this is still a mock login — it never calls the backend.
   // Swap this for a real POST to /api/auth/login or /api/auth/signup
   // (see the backend auth routes) once you're ready to wire it up.
-  const submit = async (e) => {
-    e.preventDefault();
-    const ok = signup
-      ? await doSignup(form.name, form.email, form.password)
-      : await doLogin(form.email, form.password);
-    if (ok) navigate("/");
-  };
+const submit = async (e) => {
+  e.preventDefault();
+  const ok = signup
+    ? await doSignup(form.name, form.email, form.password)
+    : await doLogin(form.email, form.password);
+  if (ok) {
+    const currentUser = usePulseStore.getState().user;
+    navigate(currentUser?.has_completed_onboarding ? "/" : "/onboarding");
+  }
+};
 
   return (
     <div className="min-h-screen flex bg-page">

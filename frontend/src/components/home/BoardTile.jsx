@@ -9,7 +9,10 @@ export default function BoardTile({ board }) {
   const { deleteBoard } = usePulseStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const count = board.lists.reduce((a, l) => a + l.cards.length, 0);
+  const listCount = board.lists.length || board.list_count || 0;
+  const count = board.lists.length
+    ? board.lists.reduce((a, l) => a + l.cards.length, 0)
+    : board.card_count || 0;
 
   return (
     <div className="relative bg-panel rounded-xl border border-border shadow-soft hover:shadow-medium transition-all overflow-hidden group">
@@ -24,7 +27,7 @@ export default function BoardTile({ board }) {
           </div>
           <div className="flex items-center justify-between mt-6 text-xs text-textSecondary">
             <span>
-              {board.lists.length} lists · {count} cards
+              {listCount} lists · {count} cards
             </span>
             <AvatarStack people={users} />
           </div>

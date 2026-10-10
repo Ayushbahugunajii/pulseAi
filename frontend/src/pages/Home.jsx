@@ -15,6 +15,7 @@ import Field from "@/components/ui/Field";
 import Stat from "@/components/home/Stat";
 import BoardTile from "@/components/home/BoardTile";
 import TemplateTile from "@/components/home/TemplateTile";
+import useAutoTour from "@/hooks/useAutoTour";
 
 export default function Home() {
   const { boards, user, addBoard, fetchBoards } = usePulseStore();
@@ -27,6 +28,7 @@ export default function Home() {
   const navigate = useNavigate();
   const [confirmBoard, setConfirmBoard] = useState(null);
   const deleteBoard = usePulseStore((s) => s.deleteBoard);
+  useAutoTour("home");
 
   async function handleDelete() {
   const target = confirmBoard;
@@ -118,7 +120,12 @@ export default function Home() {
         <div className="flex flex-wrap justify-between items-end gap-4 mb-7">
           <div>
             <div className="text-sm text-textSecondary mb-2">
-              Tuesday, September 9, 2026
+              {new Date().toLocaleDateString("en-IN", {
+                weekday: "long",
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
             </div>
             <h1 className="text-3xl font-bold tracking-tight">
               Good morning, {user?.name?.split(" ")[0] || "Alex"}
@@ -128,11 +135,16 @@ export default function Home() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button onClick={() => setAiOpen(true)} variant="outline">
+            <Button
+              onClick={() => setAiOpen(true)}
+              variant="outline"
+              data-tour="ai-generate"
+            >
               <Sparkles size={16} />
               Generate with AI
             </Button>
             <Button
+              data-tour="new-board"
               onClick={() => {
                 setPrompt("");
                 setTemplate({
@@ -156,7 +168,11 @@ export default function Home() {
           <Stat
             label="Open cards"
             value={boards.reduce(
-              (a, b) => a + b.lists.reduce((x, l) => x + l.cards.length, 0),
+              (a, b) =>
+                a +
+                (b.lists.length
+                  ? b.lists.reduce((x, l) => x + l.cards.length, 0)
+                  : Number(b.card_count) || 0),
               0,
             )}
             detail="Keep the momentum going"
@@ -168,7 +184,10 @@ export default function Home() {
             danger
           />
         </section>
-        <div className="flex items-center justify-between mb-4">
+        <div
+          className="flex items-center justify-between mb-4"
+          data-tour="boards"
+        >
           <h2 className="font-bold text-lg">Your boards</h2>
           <div className="relative w-64">
             <Search
@@ -211,7 +230,10 @@ export default function Home() {
             />
           ))}
         </div>
-        <div className="flex items-center justify-between mb-4">
+        <div
+          className="flex items-center justify-between mb-4"
+          data-tour="templates"
+        >
           <div>
             <h2 className="font-bold text-lg">Start from a template</h2>
             <p className="text-sm text-textSecondary">

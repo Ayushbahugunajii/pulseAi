@@ -1,6 +1,10 @@
 import { useMemo, useState, useEffect } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
 
+import { api } from "@/lib/api";
+import Modal from "@/components/ui/Modal";
+import { Avatar } from "@/components/ui/Avatar";
+import useAutoTour from "@/hooks/useAutoTour";
 import {
   DndContext,
   PointerSensor,
@@ -34,6 +38,7 @@ export default function BoardView() {
   const {
     boards,
     updateBoard,
+    renameBoard,
     addList,
     moveCard,
     workspace,
@@ -47,6 +52,37 @@ export default function BoardView() {
   const [automation, setAutomation] = useState(false);
   const [command, setCommand] = useState("");
   const [activeDragCard, setActiveDragCard] = useState(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [searchEmail, setSearchEmail] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchResult, setSearchResult] = useState(null);
+  const [searchError, setSearchError] = useState("");
+  const [inviteSent, setInviteSent] = useState(false);
+  const sendInvite = usePulseStore((s) => s.sendInvite);
+
+  const handleSearch = async () => {
+    if (!searchEmail.trim()) return;
+    setSearching(true);
+    setSearchError("");
+    setSearchResult(null);
+    try {
+      const found = await api.searchUserByEmail(searchEmail.trim());
+      setSearchResult(found);
+    } catch (err) {
+      setSearchError(err.message);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const handleInviteToBoard = async () => {
+    if (!searchResult) return;
+    const ok = await sendInvite(searchResult.id, board.id);
+    if (ok) {
+      setInviteSent(true);
+      setSearchResult(null);
+    }
+  };
 
   const board = boards.find((b) => b.id === boardId) || boards[0];
 
@@ -61,7 +97,7 @@ export default function BoardView() {
   useEffect(() => {
     fetchBoardDetail(boardId);
   }, [boardId]);
-
+useAutoTour("board", { ready: !!board, after: "home" });
   if (!board) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-page text-textSecondary">
@@ -123,11 +159,13 @@ export default function BoardView() {
           <input
             value={board.name}
             onChange={(e) => updateBoard(board.id, { name: e.target.value })}
+            onBlur={() => renameBoard(board.id, board.name)}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             className="font-bold text-xl bg-transparent outline-none min-w-[150px]"
           />
           <div className="flex-1" />
           <AvatarStack people={workspace.members} />
-          <Button variant="outline">
+          <Button variant="outline" onClick={() => setInviteOpen(true)}>
             <UserPlus size={15} />
             Invite
           </Button>
@@ -140,7 +178,7 @@ export default function BoardView() {
           </button>
         </div>
         <div className="px-5 md:px-7 py-3 border-b border-border bg-panel flex items-center gap-3">
-          <div className="flex-1 relative">
+          <div className="flex-1 relative" data-tour="command-bar">
             <Sparkles
               size={16}
               className="absolute left-3 top-2.5 text-textSecondary"
@@ -163,7 +201,7 @@ export default function BoardView() {
           </span>
         </div>
         {view !== "board" ? (
-          <BoardInsight view={view} board={board} />
+          <BoardInsight view={view} board={board} onCard={setSelected} />
         ) : (
           <DndContext
             sensors={sensors}
@@ -217,6 +255,7 @@ export default function BoardView() {
                   </div>
                 ) : (
                   <button
+                    data-tour="add-list"
                     onClick={() => setAddingList(true)}
                     className="w-72 shrink-0 h-11 border border-dashed border-textSecondary/40 rounded-xl text-sm font-semibold text-textSecondary hover:bg-panel hover:border-textSecondary flex items-center justify-center gap-2"
                   >
@@ -241,7 +280,76 @@ export default function BoardView() {
           onClose={() => setSelected(null)}
         />
       )}
-      {automation && <AutomationPanel onClose={() => setAutomation(false)} />}
+      {automation && (
+        <AutomationPanel
+          onClose={() => setAutomation(false)}
+          data-tour="automation"
+        />
+      )}
+      {inviteOpen && (
+        <Modal
+          title={`Invite to "${board.name}"`}
+          onClose={() => {
+            setInviteOpen(false);
+            setSearchEmail("");
+            setSearchResult(null);
+            setSearchError("");
+            setInviteSent(false);
+          }}
+        >
+          <div className="p-5">
+            <p className="text-sm text-textSecondary mb-3">
+              Search by the email they used to sign up. They'll get access to
+              just this board.
+            </p>
+            <div className="flex gap-2">
+              <input
+                autoFocus
+                value={searchEmail}
+                onChange={(e) => setSearchEmail(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                placeholder="teammate@company.com"
+                className="flex-1 h-10 px-3 bg-panelAlt border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-accent"
+              />
+              <Button onClick={handleSearch} disabled={searching}>
+                {searching ? "..." : "Search"}
+              </Button>
+            </div>
+            {searchError && (
+              <p className="text-xs text-danger mt-3">{searchError}</p>
+            )}
+            {searchResult && (
+              <div className="mt-4 flex items-center justify-between bg-panelAlt rounded-lg p-3">
+                <div className="flex items-center gap-3">
+                  <Avatar user={searchResult} />
+                  <div>
+                    <div className="text-sm font-semibold">
+                      {searchResult.name}
+                    </div>
+                    <div className="text-xs text-textSecondary">
+                      {searchResult.email}
+                    </div>
+                  </div>
+                </div>
+                <Button onClick={handleInviteToBoard}>
+                  <UserPlus size={14} />
+                  Invite
+                </Button>
+              </div>
+            )}
+            {inviteSent && (
+              <p className="text-xs text-success mt-3">
+                Invite sent! They'll see it in their notifications.
+              </p>
+            )}
+            <div className="flex justify-end gap-2 mt-5">
+              <Button variant="outline" onClick={() => setInviteOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {toast && <Toast text={toast} onClose={() => setToast("")} />}
     </AppLayout>
   );

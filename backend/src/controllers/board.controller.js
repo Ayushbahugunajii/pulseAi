@@ -1,6 +1,12 @@
 import { BoardModel } from "../models/board.model.js";
 import { ListModel } from "../models/list.model.js";
 import { CardModel } from "../models/card.model.js";
+import {ChecklistModel} from "../models/checklist.model.js";
+import { CommentModel } from "../models/comment.model.js";
+import { LabelModel } from "../models/label.model.js";
+import { AssigneeModel } from "../models/assignee.model.js";
+import { WorkspaceModel } from "../models/workspace.model.js";
+
 export const BoardController = {
   async list(req, res) {
     try {
@@ -73,16 +79,25 @@ export const BoardController = {
       const listsWithCards = await Promise.all(
         lists.map(async (list) => {
           const cards = await CardModel.getByList(list.id);
+          const cardsWithChecklist = await Promise.all(
+            cards.map(async (c) => {
+              const checklist = await ChecklistModel.getByCard(c.id);
+              const comments = await CommentModel.getByCard(c.id);
+              const labels = await LabelModel.getByCard(c.id);
+              const assignees = await AssigneeModel.getByCard(c.id);
+              return {
+                ...c,
+                assignees,
+                labels,
+                checklist,
+                comments,
+                time_logged_minutes: c.time_logged_minutes || 0,
+              };
+            }),
+          );
           return {
             ...list,
-            cards: cards.map((c) => ({
-              ...c,
-              assignees: [],
-              labels: [],
-              checklist: [],
-              comments: [], 
-              time_logged_minutes: 0,
-            })),
+            cards: cardsWithChecklist,
           };
         }),
       );
@@ -92,7 +107,62 @@ export const BoardController = {
       res.status(500).json({ error: err.message });
     }
   },
+  async createFull(req, res) {
+    try {
+      const { workspace_id, name, color, lists } = req.body;
+
+      if (!workspace_id || !name || !String(name).trim()) {
+        return res
+          .status(400)
+          .json({ error: "workspace_id and name are required" });
+      }
+      if (!(await WorkspaceModel.isMember(workspace_id, req.userId))) {
+        return res
+          .status(403)
+          .json({ error: "You are not a member of this workspace" });
+      }
+
+      // Never trust the client: cap sizes and clean every string
+      const cleanLists = (Array.isArray(lists) ? lists : [])
+        .slice(0, 12)
+        .map((l) => ({
+          name:
+            String(l?.name ?? "")
+              .trim()
+              .slice(0, 100) || "Untitled",
+          cards: (Array.isArray(l?.cards) ? l.cards : [])
+            .slice(0, 30)
+            .map((c) => ({
+              title: String(c?.title ?? "")
+                .trim()
+                .slice(0, 255),
+              description: String(c?.description ?? "")
+                .trim()
+                .slice(0, 2000),
+            }))
+            .filter((c) => c.title),
+        }));
+
+      const safeColor = /^#[0-9a-fA-F]{6}$/.test(color || "")
+        ? color
+        : "#F5CB5C";
+
+      const board = await BoardModel.createWithContent({
+        workspaceId: workspace_id,
+        name: String(name).trim().slice(0, 100),
+        color: safeColor,
+        lists: cleanLists,
+        createdBy: req.userId,
+      });
+
+      res.status(201).json(board);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  },
 };
+
+  
 export async function removeBoard(req, res) {
   try {
     const { boardId } = req.params;

@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { cx } from '@/lib/utils';
-import Sidebar from '@/components/layout/Sidebar';
-import Topbar from '@/components/layout/Topbar';
+import { useState } from "react";
+import { cx } from "@/lib/utils";
+import Sidebar from "@/components/layout/Sidebar";
+import Topbar from "@/components/layout/Topbar";
+import Tour from "@/components/tour/Tour";
 
 export default function AppLayout({ children, boardId, boardName }) {
   const [sideOpen, setSideOpen] = useState(false);
@@ -19,6 +20,7 @@ export default function AppLayout({ children, boardId, boardName }) {
         <Topbar onSidebar={() => setSideOpen(true)} boardName={boardName} />
         {children}
       </div>
+      <Tour />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { pool } from "../db/connection.js";
-
+import { randomUUID } from "crypto";
+// import { randomUUID } from "crypto";
 export const BoardModel = {
   async getAllByWorkspace(workspaceId) {
     const [rows] = await pool.query(
@@ -22,15 +23,25 @@ export const BoardModel = {
   },
 
   //for all homepage project
-  async getAllForUser(userId) {
+    async getAllForUser(userId) {
     const [rows] = await pool.query(
-      `SELECT boards.*, workspaces.name AS workspace_name
-     FROM boards
-     JOIN workspace_members ON boards.workspace_id = workspace_members.workspace_id
-     JOIN workspaces ON boards.workspace_id = workspaces.id
-     WHERE workspace_members.user_id = ?
-     ORDER BY boards.created_at DESC`,
-      [userId],
+      `SELECT DISTINCT boards.*, workspaces.name AS workspace_name,
+              (SELECT COUNT(*) FROM lists WHERE lists.board_id = boards.id) AS list_count,
+              (SELECT COUNT(*) FROM cards
+                 JOIN lists ON lists.id = cards.list_id
+                WHERE lists.board_id = boards.id) AS card_count
+         FROM boards
+         JOIN workspaces ON boards.workspace_id = workspaces.id
+         LEFT JOIN workspace_members
+           ON boards.workspace_id = workspace_members.workspace_id
+          AND workspace_members.user_id = ?
+         LEFT JOIN board_members
+           ON boards.id = board_members.board_id
+          AND board_members.user_id = ?
+        WHERE workspace_members.user_id IS NOT NULL
+           OR board_members.user_id IS NOT NULL
+        ORDER BY boards.created_at DESC`,
+      [userId, userId],
     );
     return rows;
   },
@@ -79,6 +90,85 @@ export const BoardModel = {
       await conn.query("DELETE FROM boards WHERE id = ?", [boardId]);
 
       await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  },
+  async addMember({ boardId, userId, role }) {
+    const [existing] = await pool.query(
+      "SELECT id FROM board_members WHERE board_id = ? AND user_id = ?",
+      [boardId, userId],
+    );
+    if (existing.length > 0) return;
+
+    const id = randomUUID();
+    await pool.query(
+      "INSERT INTO board_members (id, board_id, user_id, role) VALUES (?, ?, ?, ?)",
+      [id, boardId, userId, role || "member"],
+    );
+  },
+  async createWithContent({ workspaceId, name, color, lists, createdBy }) {
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+
+      const boardId = randomUUID();
+      await conn.query(
+        "INSERT INTO boards (id, name, workspace_id, color) VALUES (?, ?, ?, ?)",
+        [boardId, name, workspaceId, color],
+      );
+
+      const outLists = [];
+      for (let li = 0; li < lists.length; li++) {
+        const listId = randomUUID();
+        await conn.query(
+          "INSERT INTO lists (id, board_id, name, position) VALUES (?, ?, ?, ?)",
+          [listId, boardId, lists[li].name, li],
+        );
+
+        const outCards = [];
+        for (let ci = 0; ci < lists[li].cards.length; ci++) {
+          const c = lists[li].cards[ci];
+          const cardId = randomUUID();
+          await conn.query(
+            "INSERT INTO cards (id, list_id, title, description, position, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+            [cardId, listId, c.title, c.description, ci, createdBy],
+          );
+          outCards.push({
+            id: cardId,
+            list_id: listId,
+            title: c.title,
+            description: c.description,
+            position: ci,
+            due_date: null,
+            created_by: createdBy,
+            created_at: new Date().toISOString(),
+            is_completed: 0,
+            assignees: [],
+            labels: [],
+            checklist: [],
+            comments: [],
+            time_logged_minutes: 0,
+          });
+        }
+
+        outLists.push({
+          id: listId,
+          board_id: boardId,
+          name: lists[li].name,
+          position: li,
+          cards: outCards,
+        });
+      }
+
+      await conn.commit();
+      const [rows] = await conn.query("SELECT * FROM boards WHERE id = ?", [
+        boardId,
+      ]);
+      return { ...rows[0], lists: outLists };
     } catch (err) {
       await conn.rollback();
       throw err;

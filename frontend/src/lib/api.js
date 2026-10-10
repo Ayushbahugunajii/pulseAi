@@ -55,9 +55,90 @@ export const api = {
   createCard: (payload) => request("/cards", { method: "POST", body: payload }),
   moveCardApi: (cardId, payload) =>
     request(`/cards/${cardId}/move`, { method: "PATCH", body: payload }),
+  deleteCard: (cardId) => request(`/cards/${cardId}`, { method: "DELETE" }),
+  updateCardTime: (cardId, minutes) =>
+    request(`/cards/${cardId}/time`, { method: "PATCH", body: { minutes } }),
 
   // --- Invites ---
   getInvites: (workspaceId) => request(`/invites/workspace/${workspaceId}`),
   createInvite: (payload) =>
     request("/invites", { method: "POST", body: payload }),
+
+  // --- Checklist ---
+  addChecklistItem: (payload) =>
+    request("/checklist", { method: "POST", body: payload }),
+  toggleChecklistItem: (itemId, isDone) =>
+    request(`/checklist/${itemId}/toggle`, {
+      method: "PATCH",
+      body: { is_done: isDone },
+    }),
+  deleteChecklistItem: (itemId) =>
+    request(`/checklist/${itemId}`, { method: "DELETE" }),
+
+  // --- Comments ---
+  getComments: (cardId) => request(`/comments/card/${cardId}`),
+  addComment: (payload) =>
+    request("/comments", { method: "POST", body: payload }),
+  deleteComment: (commentId) =>
+    request(`/comments/${commentId}`, { method: "DELETE" }),
+
+  // --- Labels ---
+  getLabels: (cardId) => request(`/labels/card/${cardId}`),
+  addLabel: (payload) => request("/labels", { method: "POST", body: payload }),
+  deleteLabel: (labelId) => request(`/labels/${labelId}`, { method: "DELETE" }),
+
+  // --- Assignees ---
+  getAssignees: (cardId) => request(`/assignees/card/${cardId}`),
+  addAssignee: (payload) =>
+    request("/assignees", { method: "POST", body: payload }),
+  removeAssignee: (cardId, userId) =>
+    request(`/assignees/${cardId}/${userId}`, { method: "DELETE" }),
+
+  // --- Workspace members ---
+  getWorkspaceMembers: (workspaceId) =>
+    request(`/workspaces/${workspaceId}/members`),
+  addWorkspaceMember: (payload) =>
+    request("/workspaces/members", { method: "POST", body: payload }),
+  // --- User search ---
+  searchUserByEmail: (email) =>
+    request(`/users/search?email=${encodeURIComponent(email)}`),
+
+  updateCardDetails: (cardId, payload) =>
+    request(`/cards/${cardId}`, { method: "PATCH", body: payload }),
+
+  // --- Notifications ---
+  getNotifications: () => request("/notifications"),
+  markNotificationRead: (id) =>
+    request(`/notifications/${id}/read`, { method: "PATCH" }),
+  markAllNotificationsRead: () =>
+    request("/notifications/read-all", { method: "PATCH" }),
+
+  // --- Invite request/response flow ---
+  sendInvite: (payload) =>
+    request("/invites", { method: "POST", body: payload }),
+  acceptInvite: (inviteId) =>
+    request(`/invites/${inviteId}/accept`, { method: "POST" }),
+  rejectInvite: (inviteId) =>
+    request(`/invites/${inviteId}/reject`, { method: "POST" }),
+
+  toggleCardComplete: (cardId, isCompleted) =>
+    request(`/cards/${cardId}/complete`, {
+      method: "PATCH",
+      body: { is_completed: isCompleted },
+    }),
+  // --- Onboarding ---
+  completeOnboarding: (payload) =>
+    request("/auth/onboarding", { method: "PATCH", body: payload }),
+  updateProfile: (payload) =>
+    request("/auth/profile", { method: "PATCH", body: payload }),
+  // --- Guided tour ---
+  markTourSeen: (tour) =>
+    request("/auth/tour", { method: "PATCH", body: { tour } }),
+  resetTours: () => request("/auth/tour", { method: "DELETE" }),
+
+  createBoardFull: (payload) =>
+    request("/boards/full", { method: "POST", body: payload }),
+  
+  updateBoard: (boardId, name) =>
+    request(`/boards/${boardId}`, { method: "PATCH", body: { name } }),
 };

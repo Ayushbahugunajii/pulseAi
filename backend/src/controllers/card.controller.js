@@ -19,7 +19,7 @@ export const CardController = {
       res.status(500).json({ error: err.message });
     }
   },
-  
+
   async create(req, res) {
     try {
       const { listId, title, description, position, createdBy } = req.body;
@@ -39,12 +39,12 @@ export const CardController = {
   async update(req, res) {
     try {
       const { title, description, dueDate } = req.body;
-      await CardModel.updateDetails(req.params.cardId, {
+      const card = await CardModel.updateDetails(req.params.cardId, {
         title,
         description,
         dueDate,
       });
-      res.json({ message: "Card updated" });
+      res.json(card);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -64,6 +64,27 @@ export const CardController = {
     try {
       await CardModel.delete(req.params.cardId);
       res.json({ message: "Card deleted" });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+  async updateTime(req, res) {
+    try {
+      const { minutes } = req.body;
+      const card = await CardModel.updateTime(req.params.cardId, minutes);
+      res.json(card);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+  async toggleComplete(req, res) {
+    try {
+      const { is_completed } = req.body;
+      const card = await CardModel.toggleComplete(
+        req.params.cardId,
+        is_completed,
+      );
+      res.json(card);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

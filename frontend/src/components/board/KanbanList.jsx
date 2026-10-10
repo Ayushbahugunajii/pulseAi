@@ -17,6 +17,7 @@ export default function KanbanList({ list, boardId, onCard }) {
   return (
     <section
       ref={setNodeRef}
+      data-tour="list"
       className={cx(
         "w-72 shrink-0 bg-panelAlt rounded-xl p-3 flex flex-col max-h-full",
         isOver && "ring-2 ring-accent",
@@ -74,7 +75,12 @@ export default function KanbanList({ list, boardId, onCard }) {
       </div>
       <div className="space-y-2 overflow-y-auto flex-1 min-h-0">
         {list.cards.map((card) => (
-          <KanbanCard key={card.id} card={card} onClick={() => onCard(card)} />
+          <KanbanCard
+            key={card.id}
+            card={card}
+            boardId={boardId}
+            onClick={() => onCard(card)}
+          />
         ))}
       </div>
       {adding ? (
@@ -111,6 +117,7 @@ export default function KanbanList({ list, boardId, onCard }) {
         </div>
       ) : (
         <button
+        data-tour="add-card"
           onClick={() => setAdding(true)}
           className="mt-3 shrink-0 w-full text-left text-sm text-textSecondary font-medium hover:bg-nested rounded-lg px-2 py-2 flex items-center gap-2"
         >

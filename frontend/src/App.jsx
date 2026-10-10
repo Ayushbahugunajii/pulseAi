@@ -6,12 +6,18 @@ import Auth from "@/pages/Auth";
 import Home from "@/pages/Home";
 import BoardView from "@/pages/BoardView";
 import Settings from "@/pages/Settings";
-
+import Onboarding from "@/pages/Onboarding";
 export default function App() {
-  const { restoreSession, authChecked } = usePulseStore();
+  const { restoreSession, authChecked, user, fetchNotifications } =
+    usePulseStore();
+
   useEffect(() => {
     restoreSession();
   }, [restoreSession]);
+
+  useEffect(() => {
+    if (user) fetchNotifications();
+  }, [user]);
 
   if (!authChecked) {
     return null;
@@ -53,6 +59,7 @@ export default function App() {
           </Protected>
         }
       />
+      <Route path="/onboarding" element={<Onboarding />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

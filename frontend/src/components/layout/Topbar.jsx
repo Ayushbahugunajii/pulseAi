@@ -1,77 +1,180 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Link } from 'react-router-dom';
-import { PanelLeft, ChevronDown, Search, Bell } from 'lucide-react';
-import { usePulseStore } from '@/store/usePulseStore';
-import { users } from '@/lib/mockData';
-import { cx } from '@/lib/utils';
-import Logo from '@/components/ui/Logo';
-import { Avatar } from '@/components/ui/Avatar';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { PanelLeft, ChevronDown, Search, Bell, Check, X } from "lucide-react";
+import { usePulseStore } from "@/store/usePulseStore";
+import { users } from "@/lib/mockData";
+import { cx } from "@/lib/utils";
+import Logo from "@/components/ui/Logo";
+import { Avatar } from "@/components/ui/Avatar";
 
 export default function Topbar({ onSidebar, boardName }) {
   const [open, setOpen] = useState(null);
-  const { user, logout, notifications: notes, markNotificationsRead } = usePulseStore();
+  const [handled, setHandled] = useState([]);
+  const {
+    user,
+    logout,
+    notifications: notes,
+    fetchNotifications,
+    markAllNotificationsRead,
+    acceptInvite,
+    rejectInvite,
+    replayTour,
+  } = usePulseStore();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    fetchNotifications();
+  }, []);
+
+  const handleAccept = async (n) => {
+    await acceptInvite(n.invite_id);
+    setHandled((h) => [...h, n.id]);
+  };
+
+  const handleReject = async (n) => {
+    await rejectInvite(n.invite_id);
+    setHandled((h) => [...h, n.id]);
+  };
+  
   return (
     <header className="h-16 bg-panel border-b border-border flex items-center px-4 gap-4 shrink-0">
-      <button className="lg:hidden p-2 hover:bg-nested rounded" onClick={onSidebar}>
+      <button
+        className="lg:hidden p-2 hover:bg-nested rounded"
+        onClick={onSidebar}
+      >
         <PanelLeft size={18} />
       </button>
       <Logo />
       <div className="hidden md:flex items-center text-sm text-textSecondary gap-2 ml-4">
         <span>Workspace</span>
         <ChevronDown size={14} />
-        <span className="text-textPrimary font-semibold">{boardName || 'Overview'}</span>
+        <span className="text-textPrimary font-semibold">
+          {boardName || "Overview"}
+        </span>
       </div>
       <div className="flex-1 max-w-xl mx-auto relative">
-        <Search className="absolute left-3 top-2.5 text-textSecondary" size={17} />
+        <Search
+          className="absolute left-3 top-2.5 text-textSecondary"
+          size={17}
+        />
         <input
           className="w-full h-9 bg-nested/60 border border-border rounded-lg pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-accent"
           placeholder="Search boards, cards, and people"
         />
       </div>
       <div className="relative">
-        <button className="p-2 rounded-lg hover:bg-nested" onClick={() => setOpen(open === 'notes' ? null : 'notes')}>
+        <button
+          data-tour="notifications"
+          className="p-2 rounded-lg hover:bg-nested"
+          onClick={() => {
+            setOpen(open === "notes" ? null : "notes");
+            fetchNotifications();
+          }}
+        >
           <Bell size={19} />
-          {notes.some((n) => n.unread) && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-danger" />}
+          {notes.some((n) => !n.is_read) && (
+            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-danger" />
+          )}
         </button>
-        {open === 'notes' && (
-          <div className="absolute right-0 top-11 w-80 bg-panel shadow-large border border-border rounded-xl z-30">
-            <div className="p-3 flex justify-between border-b border-border">
+        {open === "notes" && (
+          <div className="absolute right-0 top-11 w-80 max-h-96 overflow-y-auto bg-panel shadow-large border border-border rounded-xl z-30">
+            <div className="p-3 flex justify-between border-b border-border sticky top-0 bg-panel">
               <b className="text-sm">Notifications</b>
-              <button className="text-xs text-textSecondary hover:text-textPrimary" onClick={markNotificationsRead}>
+              <button
+                className="text-xs text-textSecondary hover:text-textPrimary"
+                onClick={markAllNotificationsRead}
+              >
                 Mark all as read
               </button>
             </div>
-            {notes.map((n) => (
-              <div key={n.id} className={cx('p-3 border-b border-border last:border-0', n.unread && 'bg-accent/10')}>
-                <div className="text-sm font-semibold">{n.title}</div>
-                <div className="text-xs text-textSecondary">{n.body}</div>
-                <div className="text-[11px] text-textSecondary mt-1">{n.time}</div>
+            {notes.length === 0 && (
+              <div className="p-4 text-center text-xs text-textSecondary">
+                No notifications yet.
               </div>
-            ))}
+            )}
+            {notes.map((n) => {
+              const isPendingInvite =
+                n.type === "invite" && !handled.includes(n.id);
+              return (
+                <div
+                  key={n.id}
+                  className={cx(
+                    "p-3 border-b border-border last:border-0",
+                    !n.is_read && "bg-accent/10",
+                  )}
+                >
+                  <div className="text-sm font-semibold">{n.message}</div>
+                  <div className="text-[11px] text-textSecondary mt-1">
+                    {new Date(n.created_at).toLocaleString()}
+                  </div>
+                  {isPendingInvite && (
+                    <div className="flex gap-2 mt-2">
+                      <button
+                        onClick={() => handleAccept(n)}
+                        className="flex-1 flex items-center justify-center gap-1 text-xs font-semibold bg-success text-white rounded px-2 py-1.5"
+                      >
+                        <Check size={12} />
+                        Accept
+                      </button>
+                      <button
+                        onClick={() => handleReject(n)}
+                        className="flex-1 flex items-center justify-center gap-1 text-xs font-semibold bg-nested rounded px-2 py-1.5"
+                      >
+                        <X size={12} />
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                  {n.type === "invite" && handled.includes(n.id) && (
+                    <div className="text-[11px] text-success mt-1.5 font-semibold">
+                      Handled ✓
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
       <div className="relative">
-        <button onClick={() => setOpen(open === 'user' ? null : 'user')} className="flex items-center gap-2 rounded-lg hover:bg-nested p-1">
+        <button
+          data-tour="user-menu"
+          onClick={() => setOpen(open === "user" ? null : "user")}
+          className="flex items-center gap-2 rounded-lg hover:bg-nested p-1"
+        >
           <Avatar user={user || users[0]} />
           <ChevronDown size={14} />
         </button>
-        {open === 'user' && (
+        {open === "user" && (
           <div className="absolute right-0 top-11 w-44 bg-panel shadow-large border border-border rounded-xl p-1 z-30">
-            <Link className="block px-3 py-2 text-sm rounded hover:bg-nested" to="/settings/profile">
+            <Link
+              className="block px-3 py-2 text-sm rounded hover:bg-nested"
+              to="/settings/profile"
+            >
               Profile
             </Link>
-            <Link className="block px-3 py-2 text-sm rounded hover:bg-nested" to="/settings/profile">
+            <Link
+              className="block px-3 py-2 text-sm rounded hover:bg-nested"
+              to="/settings/profile"
+            >
               Settings
             </Link>
+            <button
+              className="w-full text-left px-3 py-2 text-sm rounded hover:bg-nested"
+              onClick={async () => {
+                setOpen(null);
+                const ok = await replayTour();
+                if (ok) navigate("/");
+              }}
+            >
+              Take the tour
+            </button>
             <button
               className="w-full text-left px-3 py-2 text-sm rounded hover:bg-nested text-danger"
               onClick={() => {
                 logout();
-                navigate('/login');
+                navigate("/login");
               }}
             >
               Log out

@@ -1,11 +1,18 @@
+import { useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { CalendarDays } from 'lucide-react';
-import { users } from '@/lib/mockData';
+import { usePulseStore } from '@/store/usePulseStore';
 import { cx, fmtDate, isOverdue } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 
 export default function WorkloadView({ board, cards }) {
-  const memberData = users.map((u) => {
+  const { workspaceMembers, fetchWorkspaceMembers } = usePulseStore();
+
+  useEffect(() => {
+    fetchWorkspaceMembers();
+  }, []);
+
+  const memberData = workspaceMembers.map((u) => {
     const memberCards = cards.filter((c) => c.assignees.some((a) => a.id === u.id));
     const done = memberCards.filter((c) => board.lists.find((l) => l.id === c.list_id)?.name === 'Done').length;
     const inProgress = memberCards.length - done;
@@ -13,6 +20,20 @@ export default function WorkloadView({ board, cards }) {
     return { user: u, total: memberCards.length, done, inProgress, pct, cards: memberCards };
   });
   const chartData = memberData.map((m) => ({ name: m.user.name.split(' ')[0], Done: m.done, 'In Progress': m.inProgress }));
+
+  if (workspaceMembers.length === 0) {
+    return (
+      <div className="flex-1 overflow-y-auto p-5 md:p-7 max-w-5xl w-full mx-auto animate-fade-in-up">
+        <div className="mb-6">
+          <h2 className="text-2xl font-bold mb-1">Workload</h2>
+          <p className="text-sm text-textSecondary">A live view of active cards across your team.</p>
+        </div>
+        <div className="bg-panel border border-border rounded-xl p-8 text-center text-textSecondary text-sm">
+          No team members yet. Invite people from Settings → Members to see their workload here.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 overflow-y-auto p-5 md:p-7 max-w-5xl w-full mx-auto animate-fade-in-up">
