@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { cx } from "@/lib/utils";
+import { cx, toTitleCase } from "@/lib/utils";
 import { usePulseStore } from "@/store/usePulseStore";
 import Button from "@/components/ui/Button";
 import KanbanCard from "@/components/board/KanbanCard";
+import AiSuggestInput from "@/components/ui/AiSuggestInput";
 
 export default function KanbanList({ list, boardId, onCard }) {
   const { addCard, deleteList } = usePulseStore();
@@ -85,25 +86,32 @@ export default function KanbanList({ list, boardId, onCard }) {
       </div>
       {adding ? (
         <div className="mt-3 shrink-0">
-          <textarea
+          <AiSuggestInput
             autoFocus
+            isTextarea
+            rows={2}
+            type="card"
+            context={list.name}
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                if (title) addCard(boardId, list.id, title);
-                setTitle("");
-                setAdding(false);
+            onChange={setTitle}
+            onEnter={() => {
+              if (title) {
+                const formatted = toTitleCase(title);
+                if (formatted) addCard(boardId, list.id, formatted);
               }
+              setTitle("");
+              setAdding(false);
             }}
             placeholder="Card title"
             className="w-full p-2 bg-panel border border-border rounded-lg text-sm"
           />
-          <div className="flex gap-2 mt-1">
+          <div className="flex gap-2 mt-2">
             <Button
               onClick={() => {
-                if (title) addCard(boardId, list.id, title);
+                if (title) {
+                  const formatted = toTitleCase(title);
+                  if (formatted) addCard(boardId, list.id, formatted);
+                }
                 setTitle("");
                 setAdding(false);
               }}

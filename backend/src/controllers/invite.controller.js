@@ -3,6 +3,8 @@ import { NotificationModel } from "../models/notification.model.js";
 import { WorkspaceModel } from "../models/workspace.model.js";
 import { BoardModel } from "../models/board.model.js";
 import { AuthModel } from "../models/auth.model.js";
+import { PlanService } from "../services/plan.service.js";
+import { pool } from "../db/connection.js";
 
 export const InviteController = {
   async send(req, res) {
@@ -14,6 +16,9 @@ export const InviteController = {
           .status(400)
           .json({ error: "workspaceId and inviteeUserId are required" });
       }
+
+      // Check workspace member limit on free plan
+      await PlanService.checkMemberLimit(workspaceId);
 
       const invite = await InviteModel.create({
         workspaceId,
@@ -41,7 +46,12 @@ export const InviteController = {
 
       res.status(201).json({ invite, notification });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      res.status(err.status || 500).json({
+        error: err.message,
+        code: err.code,
+        feature: err.feature,
+        limit: err.limit,
+      });
     }
   },
 
@@ -56,8 +66,6 @@ export const InviteController = {
         return res.status(403).json({ error: "This invite isn't for you" });
       }
 
-      await InviteModel.updateStatus(inviteId, "accepted");
-
       if (invite.board_id) {
         await BoardModel.addMember({
           boardId: invite.board_id,
@@ -65,12 +73,22 @@ export const InviteController = {
           role: "member",
         });
       } else {
+        // Workspace member check
+        await PlanService.checkMemberLimit(invite.workspace_id);
         await WorkspaceModel.addMember({
           workspaceId: invite.workspace_id,
           userId,
           role: "member",
         });
       }
+
+      await InviteModel.updateStatus(inviteId, "accepted");
+
+      // Mark the recipient's notification as read
+      await pool.query(
+        "UPDATE notifications SET is_read = TRUE WHERE invite_id = ? AND user_id = ?",
+        [inviteId, userId],
+      );
 
       const accepter = await AuthModel.findById(userId);
       await NotificationModel.create({
@@ -82,11 +100,50 @@ export const InviteController = {
 
       res.json({ message: "Invite accepted" });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      res.status(err.status || 500).json({
+        error: err.message,
+        code: err.code,
+        feature: err.feature,
+        limit: err.limit,
+      });
     }
   },
 
   async reject(req, res) {
-    
+    try {
+      const inviteId = req.params.inviteId;
+      const userId = req.userId;
+
+      const invite = await InviteModel.getById(inviteId);
+      if (!invite) return res.status(404).json({ error: "Invite not found" });
+      if (invite.invited_user_id !== userId) {
+        return res.status(403).json({ error: "This invite isn't for you" });
+      }
+
+      await InviteModel.updateStatus(inviteId, "rejected");
+
+      // Mark the recipient's notification as read
+      await pool.query(
+        "UPDATE notifications SET is_read = TRUE WHERE invite_id = ? AND user_id = ?",
+        [inviteId, userId],
+      );
+
+      const rejecter = await AuthModel.findById(userId);
+      await NotificationModel.create({
+        userId: invite.invited_by,
+        type: "invite_rejected",
+        message: `${rejecter.name} declined your invite (${rejecter.email})`,
+        inviteId: invite.id,
+      });
+
+      res.json({ message: "Invite rejected" });
+    } catch (err) {
+      res.status(err.status || 500).json({
+        error: err.message,
+        code: err.code,
+        feature: err.feature,
+        limit: err.limit,
+      });
+    }
   },
 };

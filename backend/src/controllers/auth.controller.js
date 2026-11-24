@@ -2,7 +2,9 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { AuthModel } from "../models/auth.model.js";
 import { WorkspaceModel } from "../models/workspace.model.js";
+import { PlanService } from "../services/plan.service.js";
 import { pool } from "../db/connection.js";
+
 export const AuthController = {
   async signup(req, res) {
     try {
@@ -38,10 +40,13 @@ export const AuthController = {
         { expiresIn: "7d" },
       );
 
+      const plan = await PlanService.getPlanDetails(workspace.id, user.id);
+
       res.status(201).json({
         token,
         user: publicUser,
         workspace,
+        plan,
       });
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -75,25 +80,31 @@ export const AuthController = {
 
       const workspace = await WorkspaceModel.getForUser(user.id);
       const publicUser = await AuthModel.findById(user.id);
+      const plan = await PlanService.getPlanDetails(workspace?.id, user.id);
+
       res.json({
         token,
         user: publicUser,
         workspace,
+        plan,
       });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
   },
+
   async me(req, res) {
     try {
       const user = await AuthModel.findById(req.userId);
       if (!user) return res.status(404).json({ error: "User not found" });
       const workspace = await WorkspaceModel.getForUser(user.id);
-      res.json({ user, workspace });
+      const plan = await PlanService.getPlanDetails(workspace?.id, user.id);
+      res.json({ user, workspace, plan });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
   },
+
   async uploadAvatar(req, res) {
     try {
       if (!req.file) {
@@ -106,35 +117,6 @@ export const AuthController = {
     }
   },
 
-  async completeOnboarding(req, res) {
-    try {
-      const userId = req.userId;
-      const { avatar_url, profession, dob, slack_id, referral_source } =
-        req.body;
-
-      if (!avatar_url || !profession || !dob || !slack_id || !referral_source) {
-        return res
-          .status(400)
-          .json({ error: "All onboarding fields are required" });
-      }
-
-      await pool.query(
-        `UPDATE users
-            SET avatar_url = ?, profession = ?, dob = ?, slack_id = ?,
-                referral_source = ?, has_completed_onboarding = TRUE
-          WHERE id = ?`,
-        [avatar_url, profession, dob, slack_id, referral_source, userId],
-      );
-
-      const [rows] = await pool.query("SELECT * FROM users WHERE id = ?", [
-        userId,
-      ]);
-      const { password_hash, ...user } = rows[0];
-      res.json({ user });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  },
   async completeOnboarding(req, res) {
     try {
       const { avatar_url, profession, dob, slack_id, referral_source } =
@@ -196,6 +178,7 @@ export const AuthController = {
       res.status(500).json({ error: err.message });
     }
   },
+
   async updateProfile(req, res) {
     try {
       const { name, avatar_url, profession, dob, slack_id } = req.body;
@@ -247,6 +230,7 @@ export const AuthController = {
       res.status(500).json({ error: err.message });
     }
   },
+
   async markTourSeen(req, res) {
     try {
       const { tour } = req.body;

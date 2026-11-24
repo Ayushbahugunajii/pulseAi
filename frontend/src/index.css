@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -112,3 +112,87 @@ body {
 .animate-check-pop {
   animation: check-pop 0.3s ease-out;
 }
+
+/* Golden Flowing Border Animation for Generate with AI button */
+@keyframes golden-corner-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-golden-flow-btn {
+  position: relative;
+  height: 2.25rem; /* 36px / h-9 */
+  padding: 2.5px; /* Thicker golden border (halka sa mota) */
+  border-radius: 10px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  box-shadow: 0 0 14px rgba(245, 203, 92, 0.35), 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+  border: none;
+}
+
+.ai-golden-flow-btn:hover {
+  transform: scale(1.03);
+  box-shadow: 0 0 22px rgba(245, 203, 92, 0.6), 0 0 35px rgba(245, 158, 11, 0.35);
+}
+
+.ai-golden-flow-btn:active {
+  transform: scale(0.98);
+}
+
+/* Rotating golden highlight beam flowing across all 4 corners in a continuous loop */
+.ai-golden-flow-btn::before {
+  content: '';
+  position: absolute;
+  top: -150%;
+  left: -150%;
+  width: 400%;
+  height: 400%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(245, 203, 92, 0.35) 0deg,
+    rgba(245, 203, 92, 0.35) 230deg,
+    #F5CB5C 280deg,
+    #FFF9D2 315deg,
+    #FFFFFF 330deg,
+    #F59E0B 350deg,
+    rgba(245, 203, 92, 0.35) 360deg
+  );
+  animation: golden-corner-spin 3s linear infinite;
+  z-index: 0;
+}
+
+/* Inner container leaving the 2.5px golden animated border */
+.ai-golden-flow-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  background: #FFFFFF;
+  border-radius: 7.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #D97706; /* Golden text */
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.ai-golden-flow-btn:hover .ai-golden-flow-inner {
+  background: #FFFDF7;
+  color: #B45309;
+}
+
+/* Hide scrollbar utility (no-scrollbar) */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

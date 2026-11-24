@@ -11,15 +11,16 @@ import {
   X,
   Lock,
 } from "lucide-react";
-import { cx } from "@/lib/utils";
+import { cx, toTitleCase } from "@/lib/utils";
 import { usePulseStore } from "@/store/usePulseStore";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
 import { Search, UserPlus } from "lucide-react";
 import { api } from "@/lib/api";
+
 export default function CardModal({ board, card, onClose }) {
-  const { 
+  const {
     user,
     updateCard,
     deleteCard,
@@ -53,11 +54,6 @@ export default function CardModal({ board, card, onClose }) {
   });
 
   const isCreator = liveCard.created_by === user?.id;
-console.log("DEBUG:", {
-  created_by: liveCard.created_by,
-  user_id: user?.id,
-  match: liveCard.created_by === user?.id,
-});
   const [newLabel, setNewLabel] = useState("");
   const [draft, setDraft] = useState(liveCard);
   const [newItem, setNewItem] = useState("");
@@ -73,7 +69,8 @@ console.log("DEBUG:", {
   const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState(null);
   const [searchError, setSearchError] = useState("");
-
+  const [summaryText, setSummaryText] = useState("");
+  const [aiError, setAiError] = useState("");
   // Keep local draft in sync whenever the store's copy of this card changes
   // (comment/checklist added or deleted, etc.).
   useEffect(() => {
@@ -84,9 +81,13 @@ console.log("DEBUG:", {
   }, []);
   const save = (updates) => {
     if (!isCreator) return;
-    const next = { ...draft, ...updates };
+    const formattedUpdates = { ...updates };
+    if (updates.title !== undefined) {
+      formattedUpdates.title = toTitleCase(updates.title);
+    }
+    const next = { ...draft, ...formattedUpdates };
     setDraft(next);
-    updateCard(board.id, card.id, updates);
+    updateCard(board.id, card.id, formattedUpdates);
   };
 
   const startTimer = () => setTimer({ cardId: card.id, startedAt: Date.now() });
@@ -106,15 +107,38 @@ console.log("DEBUG:", {
     addComment(board.id, card.id, comment.trim());
     setComment("");
   };
-
-  const generateSummary = () => {
-    setSummaryLoading(true);
-    setTimeout(() => {
-      setSummaryLoading(false);
-      setShowSummary(true);
-    }, 1200);
+  const generateSubtasks = async () => {
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const { subtasks } = await api.aiSubtasks({
+        title: draft.title,
+        description: draft.description,
+      });
+      setAiItems(subtasks);
+    } catch (err) {
+      setAiError(err.message);
+    } finally {
+      setAiLoading(false);
+    }
   };
 
+  const generateSummary = async () => {
+    setSummaryLoading(true);
+    setAiError("");
+    try {
+      const { summary } = await api.aiSummarizeComments({
+        card_id: card.id,
+        title: draft.title,
+      });
+      setSummaryText(summary);
+      setShowSummary(true);
+    } catch (err) {
+      setAiError(err.message);
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
   const handleSearchUser = async () => {
     if (!searchEmail.trim()) return;
     setSearching(true);
@@ -150,7 +174,17 @@ console.log("DEBUG:", {
         <div className="flex items-center gap-2">
           <input
             value={draft.title}
-            onChange={(e) => save({ title: e.target.value })}
+            onChange={(e) => {
+              if (!isCreator) return;
+              setDraft((d) => ({ ...d, title: e.target.value }));
+            }}
+            onBlur={() => {
+              if (!isCreator) return;
+              const formatted = toTitleCase(draft.title);
+              setDraft((d) => ({ ...d, title: formatted }));
+              save({ title: formatted });
+            }}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             readOnly={!isCreator}
             className={cx(
               "w-full text-xl font-bold outline-none border-b border-transparent pb-2",
@@ -191,22 +225,14 @@ console.log("DEBUG:", {
               </h3>
               <Button
                 variant="ghost"
-                onClick={() => {
-                  setAiLoading(true);
-                  setTimeout(() => {
-                    setAiItems([
-                      "Review acceptance criteria",
-                      "Create test cases",
-                      "Share with the team",
-                    ]);
-                    setAiLoading(false);
-                  }, 1200);
-                }}
+                onClick={generateSubtasks}
+                disabled={aiLoading}
               >
                 <Sparkles size={14} />
                 {aiLoading ? "Generating..." : "Generate subtasks"}
               </Button>
             </div>
+            {aiError && <p className="text-xs text-danger mb-2">{aiError}</p>}
             {aiItems.length > 0 && (
               <div className="mb-3 p-3 bg-accent/20 border-l-2 border-accent rounded-r-lg text-sm">
                 <div className="font-semibold mb-2">Suggested subtasks</div>
@@ -303,7 +329,11 @@ console.log("DEBUG:", {
                 Comments
               </h3>
               {draft.comments.length > 0 && !showSummary && (
-                <Button variant="ghost" onClick={generateSummary}>
+                <Button
+                  variant="ghost"
+                  onClick={generateSummary}
+                  disabled={summaryLoading}
+                >
                   <Sparkles size={14} />
                   {summaryLoading ? "Summarizing..." : "Summarize comments"}
                 </Button>
@@ -323,13 +353,7 @@ console.log("DEBUG:", {
                     <X size={14} />
                   </button>
                 </div>
-                <p className="text-xs mt-1">
-                  {draft.comments.length > 5
-                    ? "The team is aligning on the new direction, with research complete and testing planned next."
-                    : draft.comments.length > 0
-                      ? `The team has ${draft.comments.length} ${draft.comments.length === 1 ? "comment" : "comments"} on this card. Key themes: coordination on next steps and shared ownership of the outcome.`
-                      : ""}
-                </p>
+                <p className="text-xs mt-1">{summaryText}</p>
               </div>
             )}
             {draft.comments.map((c) => (

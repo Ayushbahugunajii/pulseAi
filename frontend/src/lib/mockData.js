@@ -30,6 +30,31 @@ export const templates = [
     ['Solve practice problems', 'Build a sample project', 'Review flashcards', 'Take a mock exam'],
     ['Reflect and review', 'Celebrate milestones', 'Plan next week', 'Archive completed materials'],
   ] },
+  { id: 'sales', name: 'Sales Pipeline', icon: 'BarChart3', description: 'Track leads, deals, and close customer conversations.', color: '#E9A6A6', lists: ['Lead In', 'Contact Made', 'Proposal Sent', 'Won'], cards: [
+    ['Inbound lead: Acme Corp', 'Outbound prospecting', 'Qualify enterprise lead'],
+    ['Discovery call with FinTech Inc', 'Demo follow-up'],
+    ['Send pricing proposal', 'Contract review'],
+    ['Onboard client', 'Handoff to customer success'],
+  ] },
+  { id: 'design-sprint', name: 'Design Sprint', icon: 'FolderKanban', description: 'From problem definition to prototype in five days.', color: '#C7B8E8', lists: ['Understand', 'Diverge', 'Decide', 'Prototype', 'Validate'], cards: [
+    ['Map user journey', 'Expert interviews', 'Lightning talks'],
+    ['Crazy 8s sketching', 'Solution sketches'],
+    ['Speed critique', 'Storyboard selection'],
+    ['Build clickable prototype', 'Prepare test script'],
+    ['User test 1', 'User test 2', 'Synthesis'],
+  ] },
+  { id: 'support', name: 'Customer Support Hub', icon: 'Users', description: 'Manage customer requests, bugs, and feature tickets.', color: '#9DB4E0', lists: ['New Tickets', 'Investigating', 'In Progress', 'Resolved'], cards: [
+    ['Login issue reported', 'Billing invoice query'],
+    ['Reproduce mobile sync bug', 'Check API latency'],
+    ['Patching release 1.4', 'Testing bugfix'],
+    ['Notify customer', 'Document in FAQ'],
+  ] },
+  { id: 'roadmap', name: 'Product Roadmap', icon: 'CalendarDays', description: 'Coordinate quarterly strategic milestones and initiatives.', color: '#F5CB5C', lists: ['Q1 Priority', 'Q2 Planning', 'Q3 Candidate', 'Completed'], cards: [
+    ['Mobile notifications revamp', 'Team permissions RBAC'],
+    ['Zapier integration', 'Export report dashboards'],
+    ['Multi-currency checkout', 'Audit logs'],
+    ['Initial Pulse 2.0 release'],
+  ] },
 ];
 
 export const starterBoards = [

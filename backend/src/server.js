@@ -14,9 +14,10 @@ import workspaceRoutes from "./routes/workspace.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import inviteRoutes from "./routes/invite.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
+import planRoutes from "./routes/plan.routes.js";
 import path from "path";
 import { fileURLToPath } from "url";
-
+import aiRoutes from "./routes/ai.routes.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,7 +45,10 @@ app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/invites", inviteRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/plan", planRoutes);
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 app.use(express.json({ limit: "2mb" }));
+app.use("/api/ai", aiRoutes);
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

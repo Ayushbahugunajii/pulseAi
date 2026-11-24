@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Sparkles, Plus, Search } from "lucide-react";
+import { Sparkles, Plus, Search, Crown, Lock } from "lucide-react";
 import { usePulseStore } from "@/store/usePulseStore";
 import { users, templates } from "@/lib/mockData";
+import { api } from "@/lib/api";
 import {
   makeAiBoard,
   makeBoardFromTemplate,
@@ -16,18 +17,71 @@ import Stat from "@/components/home/Stat";
 import BoardTile from "@/components/home/BoardTile";
 import TemplateTile from "@/components/home/TemplateTile";
 import useAutoTour from "@/hooks/useAutoTour";
+import AiSuggestInput from "@/components/ui/AiSuggestInput";
+import { cx, toTitleCase } from "@/lib/utils";
+import { Lottie } from "lottie-react";
+import loadingAnimation from "@/assets/animation/loadingbar.json";
 
 export default function Home() {
-  const { boards, user, addBoard, fetchBoards } = usePulseStore();
+  const { boards, user, addBoard, fetchBoards, plan, openUpgradeModal } =
+    usePulseStore();
   const [search, setSearch] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
   const [template, setTemplate] = useState(null);
   const [prompt, setPrompt] = useState("");
+  const [selectedColor, setSelectedColor] = useState("#F5CB5C");
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState("");
+  const [aiTaskPreview, setAiTaskPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [creatingPlus, setCreatingPlus] = useState(false);
   const navigate = useNavigate();
   const [confirmBoard, setConfirmBoard] = useState(null);
+  const [aiError, setAiError] = useState("");
   const deleteBoard = usePulseStore((s) => s.deleteBoard);
+
+  useEffect(() => {
+    if (!template) {
+      setAiTaskPreview(null);
+      setPreviewLoading(false);
+      return;
+    }
+
+    const nameToAnalyze = (prompt || template.name || "").trim();
+    if (nameToAnalyze.length < 2) {
+      setAiTaskPreview(null);
+      setPreviewLoading(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setPreviewLoading(true);
+      try {
+        const res = await api.aiPreviewTaskList({ name: nameToAnalyze });
+        if (res?.lists && res.lists.length > 0) {
+          setAiTaskPreview(res);
+        } else {
+          setAiTaskPreview(null);
+        }
+      } catch (err) {
+        console.warn("AI preview error:", err.message);
+        setAiTaskPreview(null);
+      } finally {
+        setPreviewLoading(false);
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [template, prompt]);
+
+  const FREE_COLORS = ["#F5CB5C", "#8FB8A8", "#E9A6A6", "#9DB4E0", "#C7B8E8"];
+  const PREMIUM_COLORS = [
+    "#F5CB5C", "#8FB8A8", "#E9A6A6", "#9DB4E0", "#C7B8E8",
+    "#E76F51", "#2A9D8F", "#264653", "#E63946", "#457B9D",
+    "#6D597A", "#355070", "#588157", "#3D5A80", "#EE6C4D",
+  ];
+  const pickColor = () =>
+    FREE_COLORS[Math.floor(Math.random() * FREE_COLORS.length)];
   useAutoTour("home");
 
   async function handleDelete() {
@@ -66,22 +120,32 @@ export default function Home() {
       return aIdx - bIdx;
     });
 
-  const generate = () => {
+    const generate = async () => {
+    if (!prompt.trim()) return;
     setLoading(true);
-    const statuses = [
-      "Analyzing project scope...",
-      "Creating task lists...",
-      "Adding sample tasks...",
-    ];
-    statuses.forEach((s, i) => setTimeout(() => setStatus(s), i * 800));
-    setTimeout(async () => {
-      const localBoard = makeAiBoard(prompt, users);
-      const created = await addBoard(localBoard);
-      setLoading(false);
+    setAiError("");
+    setStatus("Analyzing project scope...");
+    const t1 = setTimeout(() => setStatus("Creating task lists..."), 2500);
+    const t2 = setTimeout(() => setStatus("Adding starter tasks..."), 5000);
+    try {
+      const generated = await api.aiBoard({ prompt: prompt.trim() });
+      const created = await addBoard({ ...generated, color: pickColor() });
+      if (!created) throw new Error("Could not save the generated board");
       setAiOpen(false);
       setPrompt("");
-      if (created) navigate(`/board/${created.id}`);
-    }, 2500);
+      navigate(`/board/${created.id}`);
+    } catch (err) {
+      if (err.code === "PLAN_LIMIT") {
+        setAiOpen(false);
+        openUpgradeModal(err.message);
+      } else {
+        setAiError(err.message);
+      }
+    } finally {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      setLoading(false);
+    }
   };
 
   const generateMock = () => {
@@ -103,14 +167,49 @@ export default function Home() {
 
   const createTemplate = async () => {
     const localBoard = makeBoardFromTemplate(
-      template,
+      { ...template, color: selectedColor },
       prompt || template.name,
       users,
     );
     const created = await addBoard(localBoard);
-    setTemplate(null);
-    setPrompt("");
-    if (created) navigate(`/board/${created.id}`);
+    if (created) {
+      setTemplate(null);
+      setPrompt("");
+      setAiTaskPreview(null);
+      navigate(`/board/${created.id}`);
+    }
+  };
+
+  const createWithAiPlus = async () => {
+    if (!plan?.is_premium) {
+      openUpgradeModal(
+        "AI Pre-built Task Lists (Create+) is a Premium feature. Upgrade to Premium to instantly spin up boards packed with smart starter tasks."
+      );
+      return;
+    }
+
+    setCreatingPlus(true);
+    try {
+      const listsToUse =
+        aiTaskPreview?.lists && aiTaskPreview.lists.length > 0
+          ? aiTaskPreview.lists
+          : (template.lists || []).map((l) => ({ name: l, cards: [] }));
+
+      const created = await addBoard({
+        name: prompt || template.name,
+        color: selectedColor,
+        lists: listsToUse,
+      });
+
+      if (created) {
+        setTemplate(null);
+        setPrompt("");
+        setAiTaskPreview(null);
+        navigate(`/board/${created.id}`);
+      }
+    } finally {
+      setCreatingPlus(false);
+    }
   };
 
   return (
@@ -135,18 +234,24 @@ export default function Home() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button
+            <button
+              type="button"
               onClick={() => setAiOpen(true)}
-              variant="outline"
               data-tour="ai-generate"
+              className="ai-golden-flow-btn group"
             >
-              <Sparkles size={16} />
-              Generate with AI
-            </Button>
+              <span className="ai-golden-flow-inner">
+                <Sparkles size={16} className="text-amber-500 group-hover:rotate-12 transition-transform duration-300 shrink-0" />
+                <span className="font-semibold text-sm text-amber-600 group-hover:text-amber-500 transition-colors">
+                  Generate with AI
+                </span>
+              </span>
+            </button>
             <Button
               data-tour="new-board"
               onClick={() => {
                 setPrompt("");
+                setSelectedColor("#F5CB5C");
                 setTemplate({
                   name: "New Board",
                   lists: ["To Do", "In Progress", "Done"],
@@ -259,6 +364,7 @@ export default function Home() {
           title="Generate a board with AI"
           onClose={() => !loading && setAiOpen(false)}
         >
+          {aiError && <p className="text-xs text-danger mt-3">{aiError}</p>}
           <div className="p-5">
             <p className="text-sm text-textSecondary mb-4">
               Describe what you're working on and Pulse will shape a useful
@@ -275,12 +381,24 @@ export default function Home() {
             />
             {loading && (
               <div className="mt-4 p-3 bg-accent/15 rounded-lg flex items-center gap-3 text-sm">
-                <span className="w-4 h-4 border-2 border-textPrimary border-t-transparent rounded-full animate-spin" />
-                {status}
+                <div className="w-8 h-8 shrink-0">
+                  <Lottie
+                    src={loadingAnimation || "/animation/loadingbar.json"}
+                    autoplay
+                    loop
+                    className="w-full h-full"
+                    style={{ width: "100%", height: "100%" }}
+                  />
+                </div>
+                <div className="flex-1">
+                  <span className="font-medium text-textPrimary">{status}</span>
+                  <div className="w-full h-1.5 bg-nested rounded-full overflow-hidden mt-1.5">
+                    <div className="h-full bg-gradient-to-r from-accent to-amber-500 rounded-full animate-pulse w-2/3" />
+                  </div>
+                </div>
               </div>
             )}
             <div
-              div
               className="flex items-center gap-2 mt-4 p-3 bg-panelAlt rounded-lg border border-dashed border-textSecondary/40"
             >
               <span className="text-sm text-textSecondary flex-1">
@@ -312,37 +430,212 @@ export default function Home() {
         </Modal>
       )}
       {template && (
-        <Modal title="Start from a template" onClose={() => setTemplate(null)}>
-          <div className="p-5">
+        <Modal
+          title={
+            template.name === "New Board"
+              ? "Create new board"
+              : `Start from ${template.name}`
+          }
+          onClose={() => {
+            setTemplate(null);
+            setAiTaskPreview(null);
+          }}
+        >
+          <div className="p-5 max-w-lg w-full">
             <p className="text-sm text-textSecondary mb-3">
-              Give your new board a name.
+              Give your new board a name and select your theme color.
             </p>
-            <Field
-              label="Board name"
-              value={prompt}
-              onChange={setPrompt}
-              placeholder={template.name}
-            />
-            <div className="mt-4">
-              <span className="text-xs font-semibold text-textSecondary">
-                Lists included
-              </span>
-              <div className="flex flex-wrap gap-2 mt-2">
-                {(template.lists || []).map((l) => (
-                  <span
-                    key={l}
-                    className="text-xs bg-nested px-2 py-1 rounded-full"
-                  >
-                    {l}
-                  </span>
+
+            {/* Board Name Input with AI Auto-suggestion */}
+            <div className="mb-4">
+              <label className="block text-xs font-semibold text-textSecondary mb-1.5">
+                Board name
+              </label>
+              <AiSuggestInput
+                autoFocus
+                type="board"
+                value={prompt}
+                onChange={setPrompt}
+                placeholder={template.name}
+                className="w-full h-10 bg-panelAlt border border-border rounded-lg px-3 text-sm focus:border-accent"
+              />
+            </div>
+
+            {/* Color Palette */}
+            <div className="mb-4">
+              <label className="block text-xs font-semibold text-textSecondary mb-1.5">
+                Board color
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {FREE_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setSelectedColor(c)}
+                    className={cx(
+                      "w-6 h-6 rounded-full transition-all border border-black/10",
+                      selectedColor === c
+                        ? "ring-2 ring-accent ring-offset-2 ring-offset-panel scale-110"
+                        : "hover:scale-105 opacity-80 hover:opacity-100",
+                    )}
+                    style={{ backgroundColor: c }}
+                  />
                 ))}
+                {plan?.is_premium ? (
+                  PREMIUM_COLORS.slice(5).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setSelectedColor(c)}
+                      className={cx(
+                        "w-6 h-6 rounded-full transition-all border border-black/10",
+                        selectedColor === c
+                          ? "ring-2 ring-accent ring-offset-2 ring-offset-panel scale-110"
+                          : "hover:scale-105 opacity-80 hover:opacity-100",
+                      )}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openUpgradeModal(
+                        "Unlock full color palette and custom hex with Premium.",
+                      )
+                    }
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-nested text-[11px] text-textSecondary hover:text-accent border border-border/80"
+                    title="Unlock 10+ premium colors"
+                  >
+                    <Lock size={10} /> +10 colors
+                  </button>
+                )}
               </div>
             </div>
-            <div className="flex justify-end gap-2 mt-6">
-              <Button variant="outline" onClick={() => setTemplate(null)}>
+
+            {/* AI Task List Preview / Recommendation */}
+            {previewLoading && (
+              <div className="p-3.5 rounded-xl bg-accent/10 border border-accent/20 flex items-center gap-2.5 text-xs text-textSecondary animate-pulse mb-4">
+                <Sparkles size={16} className="text-accent animate-spin shrink-0" />
+                <span>
+                  Pulse AI is reading <b>"{prompt || template.name}"</b> and building your starter tasks...
+                </span>
+              </div>
+            )}
+
+            {aiTaskPreview ? (
+              <div className="mb-5 rounded-xl border border-accent/30 bg-gradient-to-b from-accent/10 via-panelAlt to-panel p-3.5 shadow-sm">
+                <div className="flex items-start gap-2.5 mb-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-accent/20 flex items-center justify-center shrink-0 text-accent">
+                    <Sparkles size={15} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-semibold text-xs text-textPrimary">
+                        Pulse AI Pre-built Tasks
+                      </span>
+                      <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                        Ready to use
+                      </span>
+                    </div>
+                    <p className="text-xs text-textSecondary mt-0.5 leading-relaxed">
+                      Here is your ready-to-use task list! You don't need to create tasks from scratch — I already built this for you:
+                    </p>
+                  </div>
+                </div>
+
+                {/* Pre-built lists and tasks */}
+                <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                  {aiTaskPreview.lists.map((stage, sIdx) => (
+                    <div
+                      key={sIdx}
+                      className="bg-panel border border-border rounded-lg p-2 flex flex-col gap-1 shadow-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-textPrimary truncate">
+                          {stage.name}
+                        </span>
+                        <span className="text-[10px] text-textSecondary bg-nested px-1.5 py-0.2 rounded-full font-mono">
+                          {stage.cards?.length || 0}
+                        </span>
+                      </div>
+                      <ul className="space-y-1">
+                        {(stage.cards || []).map((task, tIdx) => (
+                          <li
+                            key={tIdx}
+                            className="text-[11px] text-textSecondary flex items-start gap-1.5"
+                          >
+                            <span className="w-1 h-1 rounded-full bg-accent mt-1.5 shrink-0" />
+                            <span
+                              className="truncate"
+                              title={typeof task === "string" ? task : task?.title}
+                            >
+                              {typeof task === "string" ? task : task?.title}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 mb-5">
+                <span className="text-xs font-semibold text-textSecondary">
+                  Lists included
+                </span>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {(template.lists || []).map((l) => (
+                    <span
+                      key={l}
+                      className="text-xs bg-nested px-2.5 py-1 rounded-full text-textSecondary"
+                    >
+                      {l}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-between gap-2 mt-5 pt-3 border-t border-border">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setTemplate(null);
+                  setAiTaskPreview(null);
+                }}
+              >
                 Cancel
               </Button>
-              <Button onClick={createTemplate}>Create board</Button>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  onClick={createTemplate}
+                  disabled={creatingPlus}
+                >
+                  Create board
+                </Button>
+
+                <button
+                  type="button"
+                  onClick={createWithAiPlus}
+                  disabled={creatingPlus}
+                  className={cx(
+                    "relative group inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-sm",
+                    "bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white hover:brightness-110 active:scale-95",
+                    "ring-1 ring-amber-400/50",
+                  )}
+                  title="Create board with AI pre-built tasks"
+                >
+                  <Sparkles size={14} className="text-amber-200 animate-pulse" />
+                  <span>{creatingPlus ? "Creating..." : "Create+"}</span>
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider bg-black/25 px-1.5 py-0.5 rounded text-amber-200">
+                    <Crown size={11} /> PRO
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </Modal>

@@ -1,4 +1,5 @@
 import { CardModel } from "../models/card.model.js";
+import { toTitleCase } from "../utils/text.js";
 
 export const CardController = {
   async list(req, res) {
@@ -23,9 +24,10 @@ export const CardController = {
   async create(req, res) {
     try {
       const { listId, title, description, position, createdBy } = req.body;
+      const titleCasedTitle = toTitleCase(title);
       const card = await CardModel.create({
         listId,
-        title,
+        title: titleCasedTitle,
         description,
         position,
         createdBy,
@@ -39,8 +41,10 @@ export const CardController = {
   async update(req, res) {
     try {
       const { title, description, dueDate } = req.body;
+      const titleCasedTitle =
+        title !== undefined ? toTitleCase(title) : undefined;
       const card = await CardModel.updateDetails(req.params.cardId, {
-        title,
+        title: titleCasedTitle,
         description,
         dueDate,
       });

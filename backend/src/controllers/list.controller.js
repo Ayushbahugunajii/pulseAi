@@ -1,4 +1,5 @@
- import { ListModel } from "../models/list.model.js";
+import { ListModel } from "../models/list.model.js";
+import { toTitleCase } from "../utils/text.js";
 
 export const ListController = {
   async list(req, res) {
@@ -13,7 +14,12 @@ export const ListController = {
   async create(req, res) {
     try {
       const { boardId, name, position } = req.body;
-      const list = await ListModel.create({ boardId, name, position });
+      const titleCasedName = toTitleCase(name);
+      const list = await ListModel.create({
+        boardId,
+        name: titleCasedName,
+        position,
+      });
       res.status(201).json(list);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -31,7 +37,8 @@ export const ListController = {
 
   async rename(req, res) {
     try {
-      await ListModel.rename(req.params.listId, req.body.name);
+      const titleCasedName = toTitleCase(req.body.name);
+      await ListModel.rename(req.params.listId, titleCasedName);
       res.json({ message: "List renamed" });
     } catch (err) {
       res.status(500).json({ error: err.message });

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
-import { PanelLeft, ChevronDown, Search, Bell, Check, X } from "lucide-react";
+import { PanelLeft, ChevronDown, Search, Bell, Check, X, Crown } from "lucide-react";
 import { usePulseStore } from "@/store/usePulseStore";
 import { users } from "@/lib/mockData";
 import { cx } from "@/lib/utils";
@@ -20,6 +20,8 @@ export default function Topbar({ onSidebar, boardName }) {
     acceptInvite,
     rejectInvite,
     replayTour,
+    plan,
+    openUpgradeModal,
   } = usePulseStore();
   const navigate = useNavigate();
 
@@ -28,12 +30,14 @@ export default function Topbar({ onSidebar, boardName }) {
   }, []);
 
   const handleAccept = async (n) => {
-    await acceptInvite(n.invite_id);
+    const inviteId = n.invite_id || n.related_id;
+    await acceptInvite(inviteId);
     setHandled((h) => [...h, n.id]);
   };
 
   const handleReject = async (n) => {
-    await rejectInvite(n.invite_id);
+    const inviteId = n.invite_id || n.related_id;
+    await rejectInvite(inviteId);
     setHandled((h) => [...h, n.id]);
   };
   
@@ -63,6 +67,25 @@ export default function Topbar({ onSidebar, boardName }) {
           placeholder="Search boards, cards, and people"
         />
       </div>
+      {/* Premium Button / Badge */}
+      {plan?.is_premium ? (
+        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-yellow-400/20 to-amber-500/20 border border-yellow-500/40 text-xs font-semibold text-yellow-500">
+          <Crown size={14} className="shrink-0 text-yellow-500" />
+          <span>
+            Premium - {plan.plan === "yearly" ? "Yearly" : "Monthly"}
+            {plan.expires_at ? `, expires ${new Date(plan.expires_at).toLocaleDateString()}` : ""}
+          </span>
+        </div>
+      ) : (
+        <button
+          onClick={() => openUpgradeModal()}
+          className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-yellow-400/20 via-amber-400/25 to-yellow-500/20 hover:from-yellow-400/30 hover:via-amber-400/35 hover:to-yellow-500/30 border border-yellow-500/50 hover:border-yellow-400/70 text-xs font-semibold text-yellow-600 transition-all duration-200 shadow-sm hover:shadow-yellow-500/20 hover:shadow-md"
+        >
+          <Crown size={14} className="text-yellow-500 drop-shadow-sm" />
+          <span className="text-yellow-600">Premium</span>
+        </button>
+      )}
+
       <div className="relative">
         <button
           data-tour="notifications"
@@ -95,7 +118,7 @@ export default function Topbar({ onSidebar, boardName }) {
             )}
             {notes.map((n) => {
               const isPendingInvite =
-                n.type === "invite" && !handled.includes(n.id);
+                n.type === "invite" && !n.is_read && !handled.includes(n.id);
               return (
                 <div
                   key={n.id}
@@ -126,7 +149,7 @@ export default function Topbar({ onSidebar, boardName }) {
                       </button>
                     </div>
                   )}
-                  {n.type === "invite" && handled.includes(n.id) && (
+                  {n.type === "invite" && (n.is_read || handled.includes(n.id)) && (
                     <div className="text-[11px] text-success mt-1.5 font-semibold">
                       Handled ✓
                     </div>

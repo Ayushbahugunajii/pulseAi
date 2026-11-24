@@ -1,35 +1,48 @@
 import { pool } from "../db/connection.js";
 import { randomUUID } from "crypto";
-// import { randomUUID } from "crypto";
+import { toTitleCase } from "../utils/text.js";
+
 export const BoardModel = {
   async getAllByWorkspace(workspaceId) {
     const [rows] = await pool.query(
-      "SELECT * FROM boards WHERE workspace_id = ? ORDER BY created_at ASC",
+      `SELECT boards.*,
+              (SELECT COUNT(*) FROM lists WHERE lists.board_id = boards.id) AS list_count,
+              (SELECT COUNT(*) FROM cards
+                 JOIN lists ON lists.id = cards.list_id
+                WHERE lists.board_id = boards.id) AS card_count,
+              (SELECT COUNT(*) FROM cards
+                 JOIN lists ON lists.id = cards.list_id
+                WHERE lists.board_id = boards.id AND cards.is_completed = 1) AS completed_card_count
+         FROM boards WHERE workspace_id = ? ORDER BY created_at ASC`,
       [workspaceId],
     );
     return rows;
   },
 
   async create({ workspaceId, name, color }) {
+    const titleCasedName = toTitleCase(name);
     const [result] = await pool.query(
       "INSERT INTO boards (id, name, workspace_id, color) VALUES (UUID(), ?, ?, ?)",
-      [name, workspaceId, color],
+      [titleCasedName, workspaceId, color],
     );
     const [rows] = await pool.query(
       "SELECT * FROM boards WHERE workspace_id = ? AND name = ? ORDER BY created_at DESC LIMIT 1",
-      [workspaceId, name],
+      [workspaceId, titleCasedName],
     );
     return rows[0];
   },
 
   //for all homepage project
-    async getAllForUser(userId) {
+  async getAllForUser(userId) {
     const [rows] = await pool.query(
       `SELECT DISTINCT boards.*, workspaces.name AS workspace_name,
               (SELECT COUNT(*) FROM lists WHERE lists.board_id = boards.id) AS list_count,
               (SELECT COUNT(*) FROM cards
                  JOIN lists ON lists.id = cards.list_id
-                WHERE lists.board_id = boards.id) AS card_count
+                WHERE lists.board_id = boards.id) AS card_count,
+              (SELECT COUNT(*) FROM cards
+                 JOIN lists ON lists.id = cards.list_id
+                WHERE lists.board_id = boards.id AND cards.is_completed = 1) AS completed_card_count
          FROM boards
          JOIN workspaces ON boards.workspace_id = workspaces.id
          LEFT JOIN workspace_members
@@ -47,8 +60,9 @@ export const BoardModel = {
   },
 
   async update(boardId, name) {
+    const titleCasedName = toTitleCase(name);
     await pool.query("UPDATE boards SET name = ? WHERE id = ?", [
-      name,
+      titleCasedName,
       boardId,
     ]);
   },
@@ -116,31 +130,34 @@ export const BoardModel = {
       await conn.beginTransaction();
 
       const boardId = randomUUID();
+      const titleCasedBoardName = toTitleCase(name);
       await conn.query(
         "INSERT INTO boards (id, name, workspace_id, color) VALUES (?, ?, ?, ?)",
-        [boardId, name, workspaceId, color],
+        [boardId, titleCasedBoardName, workspaceId, color],
       );
 
       const outLists = [];
       for (let li = 0; li < lists.length; li++) {
         const listId = randomUUID();
+        const titleCasedListName = toTitleCase(lists[li].name);
         await conn.query(
           "INSERT INTO lists (id, board_id, name, position) VALUES (?, ?, ?, ?)",
-          [listId, boardId, lists[li].name, li],
+          [listId, boardId, titleCasedListName, li],
         );
 
         const outCards = [];
         for (let ci = 0; ci < lists[li].cards.length; ci++) {
           const c = lists[li].cards[ci];
           const cardId = randomUUID();
+          const titleCasedCardTitle = toTitleCase(c.title);
           await conn.query(
             "INSERT INTO cards (id, list_id, title, description, position, created_by) VALUES (?, ?, ?, ?, ?, ?)",
-            [cardId, listId, c.title, c.description, ci, createdBy],
+            [cardId, listId, titleCasedCardTitle, c.description, ci, createdBy],
           );
           outCards.push({
             id: cardId,
             list_id: listId,
-            title: c.title,
+            title: titleCasedCardTitle,
             description: c.description,
             position: ci,
             due_date: null,
@@ -158,7 +175,7 @@ export const BoardModel = {
         outLists.push({
           id: listId,
           board_id: boardId,
-          name: lists[li].name,
+          name: titleCasedListName,
           position: li,
           cards: outCards,
         });

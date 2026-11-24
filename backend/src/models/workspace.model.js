@@ -1,5 +1,6 @@
 import { pool } from "../db/connection.js";
 import { randomUUID } from "crypto";
+
 export const WorkspaceModel = {
   async create({ name }) {
     await pool.query("INSERT INTO workspaces (id, name) VALUES (UUID(), ?)", [
@@ -25,7 +26,9 @@ export const WorkspaceModel = {
       [id, workspaceId, userId, role],
     );
   },
+
   async getForUser(userId) {
+    if (!userId) return null;
     const [rows] = await pool.query(
       `SELECT workspaces.* FROM workspaces
      JOIN workspace_members ON workspaces.id = workspace_members.workspace_id
@@ -33,8 +36,20 @@ export const WorkspaceModel = {
      LIMIT 1`,
       [userId],
     );
-    return rows[0] || null;
+    if (rows[0]) return rows[0];
+
+    // Self-healing fallback: If an existing user has no workspace membership, create one for them
+    const [userRows] = await pool.query("SELECT name FROM users WHERE id = ?", [userId]);
+    if (userRows.length > 0) {
+      const userName = (userRows[0].name || "My").trim();
+      const ws = await this.create({ name: `${userName}'s Workspace` });
+      await this.addMember({ workspaceId: ws.id, userId, role: "owner" });
+      return ws;
+    }
+
+    return null;
   },
+
   async getMembers(workspaceId) {
     const [rows] = await pool.query(
       `SELECT users.id, users.name, users.email, users.avatar_url
@@ -52,6 +67,7 @@ export const WorkspaceModel = {
     ]);
     return rows[0];
   },
+
   async isMember(workspaceId, userId) {
     const [rows] = await pool.query(
       "SELECT id FROM workspace_members WHERE workspace_id = ? AND user_id = ? LIMIT 1",

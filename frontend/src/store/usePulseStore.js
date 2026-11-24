@@ -1,21 +1,161 @@
 import { create } from "zustand";
 import { users as seedUsers } from "@/lib/mockData";
 import { api, tokenStorage } from "@/lib/api";
+import { toTitleCase } from "@/lib/utils";
 
 export const usePulseStore = create((set, get) => ({
   authLoading: false,
   authError: "",
 
+  plan: {
+    plan: "free",
+    raw_plan: "free",
+    is_premium: false,
+    expires_at: null,
+    limits: {
+      boards: 3,
+      members: 5,
+      ai_subtasks_comments_per_day: 5,
+      ai_board_generation_total: 2,
+      views: ["board", "workload", "timeline", "analytics"],
+      templates_free: 4,
+      automations: 2,
+      board_colors: "presets_5",
+      export_csv: false,
+    },
+    usage: {
+      boards: 0,
+      members: 0,
+      ai_subtasks_comments_today: 0,
+      ai_board_generation_total: 0,
+    },
+  },
+  upgradeModalOpen: false,
+  upgradeHeadline: "",
+  activationModalOpen: false,
+  selectedPlanForActivation: null,
+
+  activities: (() => {
+    try {
+      const stored = localStorage.getItem("pulse_activity_log");
+      if (stored) return JSON.parse(stored);
+    } catch {}
+    return [
+      {
+        id: "act-1",
+        type: "ai",
+        userName: "Pulse AI",
+        cardTitle: "Sprint Architecture",
+        details: "AI assistant planned 4 new sprint starter tasks and verified workflow",
+        timestamp: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
+      },
+      {
+        id: "act-2",
+        type: "complete",
+        userName: "Ayush",
+        cardTitle: "Landing page hero overhaul",
+        details: "Completed card and marked status Done",
+        timestamp: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+      },
+      {
+        id: "act-3",
+        type: "move",
+        userName: "Ayush",
+        cardTitle: "Authentication token middleware",
+        details: 'Moved from "In Progress" to "Done"',
+        timestamp: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+      },
+      {
+        id: "act-4",
+        type: "time",
+        userName: "Ayush",
+        cardTitle: "Database index optimization",
+        details: "Logged 45 minutes of focused development time",
+        timestamp: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
+      },
+      {
+        id: "act-5",
+        type: "create",
+        userName: "Ayush",
+        cardTitle: "Prepare weekly executive progress brief",
+        details: 'Created new card in list "To Do"',
+        timestamp: new Date(Date.now() - 1000 * 60 * 360).toISOString(),
+      },
+    ];
+  })(),
+
+  logActivity: (payload) => {
+    const user = get().user;
+    const newAct = {
+      id: "act-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      boardId: payload.boardId,
+      cardId: payload.cardId,
+      cardTitle: payload.cardTitle,
+      type: payload.type || "edit",
+      userName: payload.userName || user?.name || "Team Member",
+      details: payload.details || `Updated ${payload.cardTitle || "card"}`,
+      timestamp: new Date().toISOString(),
+    };
+    set((s) => {
+      const next = [newAct, ...(s.activities || [])].slice(0, 100);
+      try {
+        localStorage.setItem("pulse_activity_log", JSON.stringify(next));
+      } catch {}
+      return { activities: next };
+    });
+  },
+
+  openUpgradeModal: (headline) =>
+    set({ upgradeModalOpen: true, upgradeHeadline: headline || "" }),
+  closeUpgradeModal: () =>
+    set({ upgradeModalOpen: false, upgradeHeadline: "" }),
+  openActivationModal: (planName) =>
+    set({
+      activationModalOpen: true,
+      selectedPlanForActivation: planName || "monthly",
+      upgradeModalOpen: false,
+    }),
+  closeActivationModal: () =>
+    set({ activationModalOpen: false, selectedPlanForActivation: null }),
+
+  fetchPlan: async () => {
+    try {
+      const plan = await api.getPlan();
+      set({ plan });
+      return plan;
+    } catch (err) {
+      console.error("Failed to fetch plan:", err.message);
+    }
+  },
+
+  activatePlan: async (planType, key) => {
+    try {
+      const res = await api.activatePlan({ plan: planType, key });
+      if (res.plan) {
+        set({ plan: res.plan });
+      }
+      return { ok: true, message: res.message, plan: res.plan };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  },
+
   signup: async (name, email, password) => {
     set({ authLoading: true, authError: "" });
     try {
-      const { token, user, workspace } = await api.signup(
+      const { token, user, workspace, plan } = await api.signup(
         name,
         email,
         password,
       );
       tokenStorage.set(token);
-      set({ user, profile: user, workspace, authLoading: false });
+      set({
+        user,
+        profile: user,
+        workspace,
+        plan: plan || get().plan,
+        authLoading: false,
+      });
       return true;
     } catch (err) {
       set({ authError: err.message, authLoading: false });
@@ -25,9 +165,15 @@ export const usePulseStore = create((set, get) => ({
   login: async (email, password) => {
     set({ authLoading: true, authError: "" });
     try {
-      const { token, user, workspace } = await api.login(email, password);
+      const { token, user, workspace, plan } = await api.login(email, password);
       tokenStorage.set(token);
-      set({ user, profile: user, workspace, authLoading: false });
+      set({
+        user,
+        profile: user,
+        workspace,
+        plan: plan || get().plan,
+        authLoading: false,
+      });
       return true;
     } catch (err) {
       set({ authError: err.message, authLoading: false });
@@ -43,8 +189,14 @@ export const usePulseStore = create((set, get) => ({
       return;
     }
     try {
-      const { user, workspace } = await api.getMe();
-      set({ user, profile: user, workspace, authChecked: true });
+      const { user, workspace, plan } = await api.getMe();
+      set({
+        user,
+        profile: user,
+        workspace,
+        plan: plan || get().plan,
+        authChecked: true,
+      });
     } catch {
       tokenStorage.clear();
       set({ user: null, workspace: null, authChecked: true });
@@ -60,13 +212,24 @@ export const usePulseStore = create((set, get) => ({
   notifications: [],
   profile: seedUsers[0],
   activeTimer: null,
-
+  setTimer: (timer) => set({ activeTimer: timer }),
   fetchBoards: async () => {
     const { user } = get();
     if (!user) return;
     try {
-      const boards = await api.getBoardsForUser(user.id);
-      set({ boards: boards.map((b) => ({ ...b, lists: b.lists || [] })) });
+      const fetched = await api.getBoardsForUser(user.id);
+      set((s) => ({
+        boards: fetched.map((b) => {
+          const existing = s.boards.find((eb) => eb.id === b.id);
+          return {
+            ...b,
+            lists:
+              existing && existing.lists && existing.lists.length > 0
+                ? existing.lists
+                : b.lists || [],
+          };
+        }),
+      }));
     } catch (err) {
       console.error("Failed to fetch boards:", err.message);
     }
@@ -86,23 +249,55 @@ export const usePulseStore = create((set, get) => ({
       console.error("Failed to fetch board detail:", err.message);
     }
   },
+  setBoardFull: (board) => {
+    if (!board?.id) return;
+    set((s) => ({
+      boards: s.boards.some((b) => b.id === board.id)
+        ? s.boards.map((b) =>
+            b.id === board.id ? { ...board, lists: board.lists || [] } : b,
+          )
+        : [...s.boards, { ...board, lists: board.lists || [] }],
+    }));
+  },
   addBoard: async (board) => {
     try {
+      let workspace = get().workspace;
+      if (!workspace?.id) {
+        try {
+          const me = await api.getMe();
+          if (me?.workspace) {
+            workspace = me.workspace;
+            set({ workspace, user: me.user });
+          }
+        } catch {
+          // Ignore
+        }
+      }
+
+      if (!workspace?.id) {
+        throw new Error("No active workspace found. Please refresh the page.");
+      }
+
+      const formattedName = toTitleCase(board.name);
       const created = await api.createBoardFull({
-        workspace_id: get().workspace.id,
-        name: board.name,
+        workspace_id: workspace.id,
+        name: formattedName,
         color: board.color,
         lists: (board.lists || []).map((l) => ({
-          name: l.name,
+          name: toTitleCase(l.name),
           cards: (l.cards || []).map((c) => ({
-            title: c.title,
-            description: c.description || "",
+            title: toTitleCase(typeof c === "string" ? c : c?.title || ""),
+            description: typeof c === "object" && c ? c.description || "" : "",
           })),
         })),
       });
       set((s) => ({ boards: [...s.boards, created] }));
+      get().fetchPlan();
       return created;
     } catch (err) {
+      if (err.code === "PLAN_LIMIT") {
+        get().openUpgradeModal(err.message);
+      }
       console.error("Failed to create board:", err.message);
       return null;
     }
@@ -124,10 +319,12 @@ export const usePulseStore = create((set, get) => ({
       ),
     })),
   addList: async (boardId, name) => {
+    const formattedName = toTitleCase(name);
+    if (!formattedName) return;
     const board = get().boards.find((b) => b.id === boardId);
     const position = board ? board.lists.length : 0;
     try {
-      const list = await api.createList({ boardId, name, position });
+      const list = await api.createList({ boardId, name: formattedName, position });
       set((s) => ({
         boards: s.boards.map((b) =>
           b.id === boardId
@@ -139,7 +336,30 @@ export const usePulseStore = create((set, get) => ({
       console.error("Failed to create list:", err.message);
     }
   },
+  renameList: async (boardId, listId, name) => {
+    const formattedName = toTitleCase(name);
+    if (!formattedName) return;
+    set((s) => ({
+      boards: s.boards.map((b) =>
+        b.id === boardId
+          ? {
+              ...b,
+              lists: b.lists.map((l) =>
+                l.id === listId ? { ...l, name: formattedName } : l,
+              ),
+            }
+          : b,
+      ),
+    }));
+    try {
+      await api.renameList(listId, formattedName);
+    } catch (err) {
+      console.error("Failed to rename list:", err.message);
+    }
+  },
   addCard: async (boardId, listId, title) => {
+    const formattedTitle = toTitleCase(title);
+    if (!formattedTitle) return;
     const { boards, user } = get();
     const board = boards.find((b) => b.id === boardId);
     const list = board?.lists.find((l) => l.id === listId);
@@ -147,13 +367,14 @@ export const usePulseStore = create((set, get) => ({
     try {
       const card = await api.createCard({
         listId,
-        title,
+        title: formattedTitle,
         description: "",
         position,
         createdBy: user?.id,
       });
       const fullCard = {
         ...card,
+        title: formattedTitle,
         assignees: [],
         labels: [],
         checklist: [],
@@ -177,6 +398,10 @@ export const usePulseStore = create((set, get) => ({
     }
   },
   updateCard: (boardId, cardId, updates) => {
+    const formattedUpdates = { ...updates };
+    if (updates.title !== undefined) {
+      formattedUpdates.title = toTitleCase(updates.title);
+    }
     set((s) => ({
       boards: s.boards.map((b) =>
         b.id === boardId
@@ -185,7 +410,7 @@ export const usePulseStore = create((set, get) => ({
               lists: b.lists.map((l) => ({
                 ...l,
                 cards: l.cards.map((c) =>
-                  c.id === cardId ? { ...c, ...updates } : c,
+                  c.id === cardId ? { ...c, ...formattedUpdates } : c,
                 ),
               })),
             }
@@ -193,7 +418,7 @@ export const usePulseStore = create((set, get) => ({
       ),
     }));
 
-    const { title, description, due_date } = updates;
+    const { title, description, due_date } = formattedUpdates;
     if (
       title !== undefined ||
       description !== undefined ||
@@ -203,13 +428,14 @@ export const usePulseStore = create((set, get) => ({
       const card = board?.lists
         .flatMap((l) => l.cards)
         .find((c) => c.id === cardId);
-      api.updateCardDetails(cardId, {
-        title: title !== undefined ? title : card?.title,
-        description:
-          description !== undefined ? description : card?.description,
-        dueDate: due_date !== undefined ? due_date : card?.due_date,
-      }) /
-        (0).catch((err) =>
+      api
+        .updateCardDetails(cardId, {
+          title: title !== undefined ? title : card?.title,
+          description:
+            description !== undefined ? description : card?.description,
+          dueDate: due_date !== undefined ? due_date : card?.due_date,
+        })
+        .catch((err) =>
           console.error("Failed to save card details:", err.message),
         );
     }
@@ -640,13 +866,21 @@ export const usePulseStore = create((set, get) => ({
     }
   },
 
-  sendInvite: async (inviteeUserId) => {
+  sendInvite: async (inviteeUserId, boardId = null) => {
     const { workspace } = get();
     if (!workspace) return false;
     try {
-      await api.sendInvite({ workspaceId: workspace.id, inviteeUserId });
+      await api.sendInvite({
+        workspaceId: workspace.id,
+        boardId,
+        inviteeUserId,
+      });
+      get().fetchPlan();
       return true;
     } catch (err) {
+      if (err.code === "PLAN_LIMIT") {
+        get().openUpgradeModal(err.message);
+      }
       console.error("Failed to send invite:", err.message);
       return false;
     }
@@ -657,11 +891,22 @@ export const usePulseStore = create((set, get) => ({
       await api.acceptInvite(inviteId);
       set((s) => ({
         notifications: s.notifications.map((n) =>
-          n.related_id === inviteId ? { ...n, is_read: true } : n,
+          n.invite_id === inviteId || n.related_id === inviteId
+            ? { ...n, is_read: true }
+            : n,
         ),
       }));
+      await Promise.all([
+        get().fetchNotifications(),
+        get().fetchBoards(),
+        get().fetchWorkspaceMembers(),
+        get().fetchPlan(),
+      ]);
       return true;
     } catch (err) {
+      if (err.code === "PLAN_LIMIT") {
+        get().openUpgradeModal(err.message);
+      }
       console.error("Failed to accept invite:", err.message);
       return false;
     }
@@ -672,27 +917,15 @@ export const usePulseStore = create((set, get) => ({
       await api.rejectInvite(inviteId);
       set((s) => ({
         notifications: s.notifications.map((n) =>
-          n.related_id === inviteId ? { ...n, is_read: true } : n,
+          n.invite_id === inviteId || n.related_id === inviteId
+            ? { ...n, is_read: true }
+            : n,
         ),
       }));
+      await get().fetchNotifications();
       return true;
     } catch (err) {
       console.error("Failed to reject invite:", err.message);
-      return false;
-    }
-  },
-  sendInvite: async (inviteeUserId, boardId = null) => {
-    const { workspace } = get();
-    if (!workspace) return false;
-    try {
-      await api.sendInvite({
-        workspaceId: workspace.id,
-        boardId,
-        inviteeUserId,
-      });
-      return true;
-    } catch (err) {
-      console.error("Failed to send invite:", err.message);
       return false;
     }
   },
@@ -761,10 +994,15 @@ export const usePulseStore = create((set, get) => ({
     }
   },
   renameBoard: async (boardId, name) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
+    const formatted = toTitleCase(name);
+    if (!formatted) return;
+    set((s) => ({
+      boards: s.boards.map((b) =>
+        b.id === boardId ? { ...b, name: formatted } : b,
+      ),
+    }));
     try {
-      await api.updateBoard(boardId, trimmed);
+      await api.updateBoard(boardId, formatted);
     } catch (err) {
       console.error("Failed to rename board:", err.message);
     }

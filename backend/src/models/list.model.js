@@ -1,5 +1,6 @@
 import { pool } from "../db/connection.js";
 import { randomUUID } from "crypto";
+import { toTitleCase } from "../utils/text.js";
 
 export const ListModel = {
   async getAllByBoard(boardId) {
@@ -11,12 +12,13 @@ export const ListModel = {
   },
 
   async create({ boardId, name, position }) {
+    const titleCasedName = toTitleCase(name);
     const id = randomUUID();
     await pool.query(
       "INSERT INTO lists (id, board_id, name, position) VALUES (?, ?, ?, ?)",
-      [id, boardId, name, position],
+      [id, boardId, titleCasedName, position],
     );
-    return { id, board_id: boardId, name, position };
+    return { id, board_id: boardId, name: titleCasedName, position };
   },
 
   async updatePosition(listId, position) {
@@ -27,7 +29,11 @@ export const ListModel = {
   },
 
   async rename(listId, name) {
-    await pool.query("UPDATE lists SET name = ? WHERE id = ?", [name, listId]);
+    const titleCasedName = toTitleCase(name);
+    await pool.query("UPDATE lists SET name = ? WHERE id = ?", [
+      titleCasedName,
+      listId,
+    ]);
   },
 
   async delete(listId) {

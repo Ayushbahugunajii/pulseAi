@@ -1,11 +1,24 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cx } from "@/lib/utils";
 import Sidebar from "@/components/layout/Sidebar";
 import Topbar from "@/components/layout/Topbar";
 import Tour from "@/components/tour/Tour";
+import UpgradeModal from "@/components/plan/UpgradeModal";
+import ActivationModal from "@/components/plan/ActivationModal";
+import Toast from "@/components/ui/Toast";
+import { usePulseStore } from "@/store/usePulseStore";
 
 export default function AppLayout({ children, boardId, boardName }) {
   const [sideOpen, setSideOpen] = useState(false);
+  const [toast, setToast] = useState("");
+  const { user, fetchPlan } = usePulseStore();
+
+  useEffect(() => {
+    if (user) {
+      fetchPlan();
+    }
+  }, [user, fetchPlan]);
+
   return (
     <div className="h-screen flex bg-page overflow-hidden">
       <div
@@ -21,6 +34,9 @@ export default function AppLayout({ children, boardId, boardName }) {
         {children}
       </div>
       <Tour />
+      <UpgradeModal />
+      <ActivationModal onActivated={(msg) => setToast(msg)} />
+      {toast && <Toast text={toast} onClose={() => setToast("")} />}
     </div>
   );
 }

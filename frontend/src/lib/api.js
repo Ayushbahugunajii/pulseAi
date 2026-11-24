@@ -20,7 +20,14 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.code = data.code;
+    err.feature = data.feature;
+    err.limit = data.limit;
+    throw err;
+  }
   return data;
 }
 
@@ -49,6 +56,8 @@ export const api = {
 
   // --- Lists ---
   createList: (payload) => request("/lists", { method: "POST", body: payload }),
+  renameList: (listId, name) =>
+    request(`/lists/${listId}/rename`, { method: "PATCH", body: { name } }),
   deleteList: (listId) => request(`/lists/${listId}`, { method: "DELETE" }),
 
   // --- Cards ---
@@ -138,7 +147,62 @@ export const api = {
 
   createBoardFull: (payload) =>
     request("/boards/full", { method: "POST", body: payload }),
-  
+
   updateBoard: (boardId, name) =>
     request(`/boards/${boardId}`, { method: "PATCH", body: { name } }),
+
+  // --- AI ---
+  aiSubtasks: (payload) =>
+    request("/ai/subtasks", { method: "POST", body: payload }),
+  aiSummarizeComments: (payload) =>
+    request("/ai/summarize-comments", { method: "POST", body: payload }),
+
+  aiBoard: (payload) => request("/ai/board", { method: "POST", body: payload }),
+
+  aiPlanBoardUpdate: (payload) =>
+    request("/ai/plan-board-update", { method: "POST", body: payload }),
+  aiApplyBoardUpdate: (payload) =>
+    request("/ai/apply-board-update", { method: "POST", body: payload }),
+  aiWeeklyReport: (payload) =>
+    request("/ai/weekly-report", { method: "POST", body: payload }),
+
+  // --- AI Suggestions & Recommendations (Free for all) ---
+  aiSuggest: (payload) =>
+    request("/ai/suggest", { method: "POST", body: payload }),
+  aiPreviewTaskList: (payload) =>
+    request("/ai/preview-task-list", { method: "POST", body: payload }),
+
+  // --- Subscription Plan ---
+  getPlan: () => request("/plan"),
+  activatePlan: (payload) =>
+    request("/plan/activate", { method: "POST", body: payload }),
+  exportBoardCsv: async (boardId, fallbackName = "board") => {
+    const token = tokenStorage.get();
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(`${BASE_URL}/boards/${boardId}/export.csv`, {
+      headers,
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const err = new Error(data.error || `Export failed (${res.status})`);
+      err.status = res.status;
+      err.code = data.code;
+      err.feature = data.feature;
+      err.limit = data.limit;
+      throw err;
+    }
+
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${fallbackName.replace(/[^a-zA-Z0-9_-]/g, "_")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
 };
