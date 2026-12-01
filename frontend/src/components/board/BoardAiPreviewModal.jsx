@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import {
@@ -28,7 +28,7 @@ export default function BoardAiPreviewModal({
   );
 
   // Update selected if actions change
-  useMemo(() => {
+  useEffect(() => {
     setSelectedIds(new Set(actions.map((a) => a.id)));
   }, [actions]);
 

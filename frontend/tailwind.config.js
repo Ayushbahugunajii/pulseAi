@@ -4,14 +4,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        page: '#E8EDDF',
-        panel: '#FFFFFF',
-        panelAlt: '#F4F7EF',
-        nested: '#CFDBD5',
-        accent: '#F5CB5C',
-        textPrimary: '#242423',
-        textSecondary: '#333533',
-        border: '#CFDBD5',
+        page: 'var(--pulse-page, #E8EDDF)',
+        panel: 'var(--pulse-panel, #FFFFFF)',
+        panelAlt: 'var(--pulse-panel-alt, #F4F7EF)',
+        nested: 'var(--pulse-nested, #CFDBD5)',
+        accent: 'var(--pulse-accent, #F5CB5C)',
+        textPrimary: 'var(--pulse-text-primary, #242423)',
+        textSecondary: 'var(--pulse-text-secondary, #333533)',
+        border: 'var(--pulse-border, #CFDBD5)',
         danger: '#E15B5B',
         success: '#8FA898',
       },

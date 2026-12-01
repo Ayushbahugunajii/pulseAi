@@ -1,5 +1,13 @@
 import { CardModel } from "../models/card.model.js";
 import { toTitleCase } from "../utils/text.js";
+import { notifyTaskEvent, getIO } from "../socket/index.js";
+
+function broadcastBoardUpdate(payload = {}) {
+  try {
+    const io = getIO();
+    if (io) io.emit("board:updated", { ...payload, timestamp: Date.now() });
+  } catch {}
+}
 
 export const CardController = {
   async list(req, res) {
@@ -32,6 +40,7 @@ export const CardController = {
         position,
         createdBy,
       });
+      broadcastBoardUpdate({ listId, cardId: card?.id });
       res.status(201).json(card);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -48,6 +57,7 @@ export const CardController = {
         description,
         dueDate,
       });
+      broadcastBoardUpdate({ cardId: req.params.cardId });
       res.json(card);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -58,6 +68,7 @@ export const CardController = {
     try {
       const { newListId, newPosition } = req.body;
       await CardModel.updatePosition(req.params.cardId, newListId, newPosition);
+      broadcastBoardUpdate({ cardId: req.params.cardId });
       res.json({ message: "Card moved" });
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -67,6 +78,7 @@ export const CardController = {
   async remove(req, res) {
     try {
       await CardModel.delete(req.params.cardId);
+      broadcastBoardUpdate({ cardId: req.params.cardId });
       res.json({ message: "Card deleted" });
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -88,6 +100,18 @@ export const CardController = {
         req.params.cardId,
         is_completed,
       );
+      broadcastBoardUpdate({ cardId: req.params.cardId });
+
+      // Notify Slack via socket
+      try {
+        notifyTaskEvent({
+          type: is_completed ? "task_completed" : "task_reopened",
+          card,
+        });
+      } catch (e) {
+        console.error("Task completion notification error:", e);
+      }
+
       res.json(card);
     } catch (err) {
       res.status(500).json({ error: err.message });

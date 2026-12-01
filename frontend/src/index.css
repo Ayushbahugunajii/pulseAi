@@ -8,9 +8,42 @@
   font-family: 'Inter', system-ui, sans-serif;
 }
 
+:root {
+  --pulse-page: #E8EDDF;
+  --pulse-panel: #FFFFFF;
+  --pulse-panel-alt: #F4F7EF;
+  --pulse-nested: #CFDBD5;
+  --pulse-accent: #F5CB5C;
+  --pulse-text-primary: #242423;
+  --pulse-text-secondary: #333533;
+  --pulse-border: #CFDBD5;
+}
+
+:root[data-theme="slate"] {
+  --pulse-page: #F1F5F9;
+  --pulse-panel: #FFFFFF;
+  --pulse-panel-alt: #F8FAFC;
+  --pulse-nested: #E2E8F0;
+  --pulse-accent: #F5CB5C;
+  --pulse-text-primary: #0F172A;
+  --pulse-text-secondary: #475569;
+  --pulse-border: #CBD5E1;
+}
+
+:root[data-theme="dark"] {
+  --pulse-page: #0F1115;
+  --pulse-panel: #171A21;
+  --pulse-panel-alt: #1E222B;
+  --pulse-nested: #252A35;
+  --pulse-accent: #F5CB5C;
+  --pulse-text-primary: #F3F4F6;
+  --pulse-text-secondary: #9CA3AF;
+  --pulse-border: #2C3240;
+}
+
 body {
-  background-color: #E8EDDF;
-  color: #242423;
+  background-color: var(--pulse-page);
+  color: var(--pulse-text-primary);
 }
 
 /* Custom scrollbar */

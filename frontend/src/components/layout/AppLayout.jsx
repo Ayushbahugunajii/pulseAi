@@ -6,18 +6,21 @@ import Tour from "@/components/tour/Tour";
 import UpgradeModal from "@/components/plan/UpgradeModal";
 import ActivationModal from "@/components/plan/ActivationModal";
 import Toast from "@/components/ui/Toast";
+import SlackModal from "@/components/slack/SlackModal";
+import BoardChannelPromptModal from "@/components/slack/BoardChannelPromptModal";
 import { usePulseStore } from "@/store/usePulseStore";
 
 export default function AppLayout({ children, boardId, boardName }) {
   const [sideOpen, setSideOpen] = useState(false);
   const [toast, setToast] = useState("");
-  const { user, fetchPlan } = usePulseStore();
+  const { user, fetchPlan, fetchBoards } = usePulseStore();
 
   useEffect(() => {
     if (user) {
       fetchPlan();
+      fetchBoards();
     }
-  }, [user, fetchPlan]);
+  }, [user, fetchPlan, fetchBoards]);
 
   return (
     <div className="h-screen flex bg-page overflow-hidden">
@@ -36,6 +39,8 @@ export default function AppLayout({ children, boardId, boardName }) {
       <Tour />
       <UpgradeModal />
       <ActivationModal onActivated={(msg) => setToast(msg)} />
+      <BoardChannelPromptModal onCreated={(msg) => setToast(msg)} />
+      <SlackModal />
       {toast && <Toast text={toast} onClose={() => setToast("")} />}
     </div>
   );

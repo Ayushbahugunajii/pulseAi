@@ -33,10 +33,11 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
 
 export const api = {
   // --- Auth ---
-  signup: (name, email, password) =>
+  getAuthConfig: () => request("/auth/config", { auth: false }),
+  signup: (name, email, password, dob) =>
     request("/auth/signup", {
       method: "POST",
-      body: { name, email, password },
+      body: { name, email, password, dob },
       auth: false,
     }),
   login: (email, password) =>
@@ -45,10 +46,22 @@ export const api = {
       body: { email, password },
       auth: false,
     }),
+  googleAuth: (payload) =>
+    request("/auth/google", {
+      method: "POST",
+      body: payload,
+      auth: false,
+    }),
   getMe: () => request("/auth/me"),
+  updatePreferences: (payload) =>
+    request("/auth/preferences", { method: "PATCH", body: payload }),
+  changePassword: (payload) =>
+    request("/auth/change-password", { method: "POST", body: payload }),
 
   // --- Boards ---
   getBoardsForUser: (userId) => request(`/boards/user/${userId}`),
+  getWeeklySummary: (userId) =>
+    request(`/boards/user/${userId}/weekly-summary`),
   createBoard: (payload) =>
     request("/boards", { method: "POST", body: payload }),
   getBoardFull: (boardId) => request(`/boards/${boardId}/full`),
@@ -56,6 +69,7 @@ export const api = {
 
   // --- Lists ---
   createList: (payload) => request("/lists", { method: "POST", body: payload }),
+  getLists: (boardId) => request(`/boards/${boardId}/full`).then((b) => b.lists || []),
   renameList: (listId, name) =>
     request(`/lists/${listId}/rename`, { method: "PATCH", body: { name } }),
   deleteList: (listId) => request(`/lists/${listId}`, { method: "DELETE" }),
@@ -111,6 +125,8 @@ export const api = {
   // --- User search ---
   searchUserByEmail: (email) =>
     request(`/users/search?email=${encodeURIComponent(email)}`),
+  searchAllUsers: (q) =>
+    request(`/users/search-all?q=${encodeURIComponent(q)}`),
 
   updateCardDetails: (cardId, payload) =>
     request(`/cards/${cardId}`, { method: "PATCH", body: payload }),
@@ -205,4 +221,73 @@ export const api = {
     a.remove();
     window.URL.revokeObjectURL(url);
   },
+
+  // --- Sipper / Slack API ---
+  getSlackChannels: (workspaceId, userId) =>
+    request(`/slack/workspace/${workspaceId}/channels?userId=${userId}`),
+  createSlackChannel: (body) =>
+    request("/slack/channels", { method: "POST", body }),
+  createBoardSlackChannel: (boardId) =>
+    request("/slack/board-channel", { method: "POST", body: { boardId } }),
+  toggleSlackAutoSync: (workspaceId, enabled) =>
+    request("/slack/auto-sync", { method: "POST", body: { workspaceId, enabled } }),
+  getOrCreateSlackDM: (body) =>
+    request("/slack/dm", { method: "POST", body }),
+  createSlackGroup: (body) =>
+    request("/slack/group", { method: "POST", body }),
+  getChannelMembers: (channelId) =>
+    request(`/slack/channels/${channelId}/members`),
+  inviteToSlackChannel: (channelId, inviteeUserId) =>
+    request(`/slack/channels/${channelId}/invite`, {
+      method: "POST",
+      body: { inviteeUserId },
+    }),
+  getPendingSlackInvites: () => request("/slack/invites/pending"),
+  acceptSlackInvite: (inviteId) =>
+    request(`/slack/invites/${inviteId}/accept`, { method: "POST" }),
+  rejectSlackInvite: (inviteId) =>
+    request(`/slack/invites/${inviteId}/reject`, { method: "POST" }),
+  leaveSlackChannel: (channelId) =>
+    request(`/slack/channels/${channelId}/leave`, { method: "POST" }),
+  getBlockedUsers: () => request("/slack/blocked"),
+  blockSlackUser: (targetUserId) =>
+    request("/slack/block", { method: "POST", body: { targetUserId } }),
+  unblockSlackUser: (targetUserId) =>
+    request(`/slack/block/${targetUserId}`, { method: "DELETE" }),
+  getSlackMessages: (channelId, params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/slack/channels/${channelId}/messages${qs ? `?${qs}` : ""}`);
+  },
+  sendSlackMessage: async (channelId, formData) => {
+    const token = tokenStorage.get();
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(`${BASE_URL}/slack/channels/${channelId}/messages`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Failed to send message");
+    return data;
+  },
+  updateSlackMessage: (messageId, body) =>
+    request(`/slack/messages/${messageId}`, { method: "PATCH", body }),
+  deleteSlackMessage: (messageId, body) =>
+    request(`/slack/messages/${messageId}`, { method: "DELETE", body }),
+  toggleSlackReaction: (messageId, body) =>
+    request(`/slack/messages/${messageId}/reactions`, { method: "POST", body }),
+  toggleSlackPin: (messageId) =>
+    request(`/slack/messages/${messageId}/pin`, { method: "POST" }),
+  getSlackPins: (channelId) =>
+    request(`/slack/channels/${channelId}/pins`),
+  markSlackRead: (channelId, body) =>
+    request(`/slack/channels/${channelId}/read`, { method: "POST", body }),
+  searchSlack: (workspaceId, q, userId) =>
+    request(`/slack/workspace/${workspaceId}/search?q=${encodeURIComponent(q)}&userId=${userId}`),
+  convertSlackToTask: (body) =>
+    request("/slack/convert-to-task", { method: "POST", body }),
+  shareSlackTask: (body) =>
+    request("/slack/share-task", { method: "POST", body }),
 };

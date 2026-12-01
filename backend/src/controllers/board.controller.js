@@ -47,8 +47,6 @@ export const BoardController = {
         return res.status(400).json({ error: "workspace_id is required" });
       }
 
-      await PlanService.checkBoardLimit(workspace_id);
-
       const titleCasedName = toTitleCase(name);
       const board = await BoardModel.create({
         workspaceId: workspace_id,
@@ -100,6 +98,21 @@ export const BoardController = {
     try {
       const boards = await BoardModel.getAllForUser(req.params.userId);
       res.json(boards);
+    } catch (err) {
+      res.status(err.status || 500).json({
+        error: err.message,
+        code: err.code,
+        feature: err.feature,
+        limit: err.limit,
+      });
+    }
+  },
+
+  async weeklySummary(req, res) {
+    try {
+      const userId = req.userId || req.params.userId;
+      const summary = await BoardModel.getWeeklySummaryForUser(userId);
+      res.json(summary);
     } catch (err) {
       res.status(err.status || 500).json({
         error: err.message,
@@ -168,8 +181,6 @@ export const BoardController = {
           .status(403)
           .json({ error: "You are not a member of this workspace" });
       }
-
-      await PlanService.checkBoardLimit(workspace_id);
 
       // Never trust the client: cap sizes and clean every string
       const cleanLists = (Array.isArray(lists) ? lists : [])

@@ -3,6 +3,20 @@ import { users as seedUsers } from "@/lib/mockData";
 import { api, tokenStorage } from "@/lib/api";
 import { toTitleCase } from "@/lib/utils";
 
+export function applyThemePreference(theme) {
+  const safeTheme = ["light", "slate", "dark"].includes(theme) ? theme : "light";
+  try {
+    document.documentElement.setAttribute("data-theme", safeTheme);
+    localStorage.setItem("pulse_theme", safeTheme);
+  } catch {}
+}
+
+// Apply saved theme immediately on load
+try {
+  const saved = localStorage.getItem("pulse_theme");
+  if (saved) applyThemePreference(saved);
+} catch {}
+
 export const usePulseStore = create((set, get) => ({
   authLoading: false,
   authError: "",
@@ -34,6 +48,21 @@ export const usePulseStore = create((set, get) => ({
   upgradeHeadline: "",
   activationModalOpen: false,
   selectedPlanForActivation: null,
+
+  // Sipper / Slack state
+  slackOpen: false,
+  slackUnreadTotal: 0,
+  slackShareCard: null,
+  sipperRefreshTick: 0,
+  boardChannelPrompt: null,
+  openSlack: () => set({ slackOpen: true }),
+  closeSlack: () => set({ slackOpen: false }),
+  toggleSlack: () => set((s) => ({ slackOpen: !s.slackOpen })),
+  setSlackUnreadTotal: (count) => set({ slackUnreadTotal: count }),
+  setSlackShareCard: (card) => set({ slackShareCard: card, slackOpen: true }),
+  triggerSipperRefresh: () =>
+    set((s) => ({ sipperRefreshTick: s.sipperRefreshTick + 1 })),
+  closeBoardChannelPrompt: () => set({ boardChannelPrompt: null }),
 
   activities: (() => {
     try {
@@ -140,15 +169,17 @@ export const usePulseStore = create((set, get) => ({
     }
   },
 
-  signup: async (name, email, password) => {
+  signup: async (name, email, password, dob) => {
     set({ authLoading: true, authError: "" });
     try {
       const { token, user, workspace, plan } = await api.signup(
         name,
         email,
         password,
+        dob,
       );
       tokenStorage.set(token);
+      applyThemePreference(user?.preferences?.theme);
       set({
         user,
         profile: user,
@@ -167,6 +198,7 @@ export const usePulseStore = create((set, get) => ({
     try {
       const { token, user, workspace, plan } = await api.login(email, password);
       tokenStorage.set(token);
+      applyThemePreference(user?.preferences?.theme);
       set({
         user,
         profile: user,
@@ -180,6 +212,34 @@ export const usePulseStore = create((set, get) => ({
       return false;
     }
   },
+  googleAuth: async (payload) => {
+    set({ authLoading: true, authError: "" });
+    try {
+      const res = await api.googleAuth(payload);
+      if (res.requires_dob) {
+        set({ authLoading: false });
+        return {
+          ok: false,
+          requiresDob: true,
+          pendingToken: res.pendingToken,
+          profile: res.profile,
+        };
+      }
+      tokenStorage.set(res.token);
+      applyThemePreference(res.user?.preferences?.theme);
+      set({
+        user: res.user,
+        profile: res.user,
+        workspace: res.workspace,
+        plan: res.plan || get().plan,
+        authLoading: false,
+      });
+      return { ok: true, user: res.user };
+    } catch (err) {
+      set({ authError: err.message, authLoading: false });
+      return { ok: false, error: err.message };
+    }
+  },
   authChecked: false,
 
   restoreSession: async () => {
@@ -190,6 +250,7 @@ export const usePulseStore = create((set, get) => ({
     }
     try {
       const { user, workspace, plan } = await api.getMe();
+      applyThemePreference(user?.preferences?.theme);
       set({
         user,
         profile: user,
@@ -204,15 +265,35 @@ export const usePulseStore = create((set, get) => ({
   },
   logout: () => {
     tokenStorage.clear();
-    set({ user: null });
+    set({
+      user: null,
+      workspace: null,
+      boards: [],
+      notifications: [],
+      weeklySummary: null,
+      slackOpen: false,
+      boardChannelPrompt: null,
+      slackUnreadTotal: 0,
+    });
   },
   user: null,
   workspace: null,
   boards: [],
+  weeklySummary: null,
   notifications: [],
   profile: seedUsers[0],
   activeTimer: null,
   setTimer: (timer) => set({ activeTimer: timer }),
+  fetchWeeklySummary: async () => {
+    const { user } = get();
+    if (!user?.id) return;
+    try {
+      const summary = await api.getWeeklySummary(user.id);
+      set({ weeklySummary: summary });
+    } catch (err) {
+      console.error("Failed to fetch weekly summary:", err.message);
+    }
+  },
   fetchBoards: async () => {
     const { user } = get();
     if (!user) return;
@@ -291,8 +372,13 @@ export const usePulseStore = create((set, get) => ({
           })),
         })),
       });
-      set((s) => ({ boards: [...s.boards, created] }));
+      set((s) => ({
+        boards: [...s.boards, created],
+        // Show "Would you like to create a Sipper channel for this board?" for ALL users (Free & Premium)
+        boardChannelPrompt: created,
+      }));
       get().fetchPlan();
+      get().fetchWeeklySummary();
       return created;
     } catch (err) {
       if (err.code === "PLAN_LIMIT") {
@@ -308,6 +394,25 @@ export const usePulseStore = create((set, get) => ({
       const { user } = await api.updateProfile(data);
       set({ user, profile: user });
       return { ok: true, user };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  },
+  updatePreferences: async (prefs) => {
+    try {
+      if (prefs?.theme) applyThemePreference(prefs.theme);
+      const { user } = await api.updatePreferences(prefs);
+      set({ user, profile: user });
+      return { ok: true, user };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  },
+  changePassword: async (currentPassword, newPassword) => {
+    try {
+      const res = await api.changePassword({ currentPassword, newPassword });
+      if (res.user) set({ user: res.user, profile: res.user });
+      return { ok: true, message: res.message };
     } catch (err) {
       return { ok: false, error: err.message };
     }
@@ -393,6 +498,7 @@ export const usePulseStore = create((set, get) => ({
             : b,
         ),
       }));
+      get().fetchWeeklySummary();
     } catch (err) {
       console.error("Failed to create card:", err.message);
     }
@@ -435,6 +541,7 @@ export const usePulseStore = create((set, get) => ({
             description !== undefined ? description : card?.description,
           dueDate: due_date !== undefined ? due_date : card?.due_date,
         })
+        .then(() => get().fetchWeeklySummary())
         .catch((err) =>
           console.error("Failed to save card details:", err.message),
         );
@@ -840,6 +947,7 @@ export const usePulseStore = create((set, get) => ({
 
     try {
       await api.deleteCard(cardId);
+      get().fetchWeeklySummary();
     } catch (err) {
       set({ boards: prevBoards });
       console.error("Failed to delete card:", err.message);
@@ -902,6 +1010,7 @@ export const usePulseStore = create((set, get) => ({
         get().fetchWorkspaceMembers(),
         get().fetchPlan(),
       ]);
+      get().triggerSipperRefresh();
       return true;
     } catch (err) {
       if (err.code === "PLAN_LIMIT") {
@@ -955,6 +1064,7 @@ export const usePulseStore = create((set, get) => ({
     }));
     try {
       await api.toggleCardComplete(cardId, isCompleted);
+      get().fetchWeeklySummary();
     } catch (err) {
       console.error("Failed to toggle card completion:", err.message);
     }

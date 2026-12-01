@@ -20,4 +20,16 @@ export const UserController = {
       res.status(500).json({ error: err.message });
     }
   },
+
+  async searchAll(req, res) {
+    try {
+      const q = String(req.query.q || "").trim();
+      if (!q) return res.json([]);
+
+      const users = await AuthModel.searchUsers(q, req.userId || null);
+      res.json(users);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  },
 };

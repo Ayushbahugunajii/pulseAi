@@ -33,9 +33,9 @@ export default function KanbanCard({
     transform && !isOverlay
       ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
       : undefined;
-  const done = card.checklist.filter((c) => c.done).length;
+  const done = (card.checklist || []).filter((c) => c.done).length;
 
-  const isAssignee = card.assignees.some((a) => a.id === user?.id);
+  const isAssignee = (card.assignees || []).some((a) => a.id === user?.id);
 
   return (
     <article

@@ -3,8 +3,10 @@ import { NotificationModel } from "../models/notification.model.js";
 import { WorkspaceModel } from "../models/workspace.model.js";
 import { BoardModel } from "../models/board.model.js";
 import { AuthModel } from "../models/auth.model.js";
+import { SlackModel } from "../models/slack.model.js";
 import { PlanService } from "../services/plan.service.js";
 import { pool } from "../db/connection.js";
+import { getIO } from "../socket/index.js";
 
 export const InviteController = {
   async send(req, res) {
@@ -72,6 +74,23 @@ export const InviteController = {
           userId,
           role: "member",
         });
+
+        // Auto-sync invited member into the board's Sipper channel (Premium feature, added once)
+        const boardChannel = await SlackModel.syncBoardMemberOnInviteAccept({
+          boardId: invite.board_id,
+          workspaceId: invite.workspace_id,
+          userId,
+        });
+        if (boardChannel) {
+          const io = getIO();
+          if (io) {
+            io.to(`user:${userId}`).emit("channel:created", boardChannel);
+            io.to(`channel:${boardChannel.id}`).emit("channel:member_joined", {
+              channelId: boardChannel.id,
+              userId,
+            });
+          }
+        }
       } else {
         // Workspace member check
         await PlanService.checkMemberLimit(invite.workspace_id);

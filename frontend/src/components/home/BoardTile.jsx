@@ -9,9 +9,10 @@ export default function BoardTile({ board }) {
   const { deleteBoard } = usePulseStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const listCount = board.lists.length || board.list_count || 0;
-  const count = board.lists.length
-    ? board.lists.reduce((a, l) => a + l.cards.length, 0)
+  const lists = board.lists || [];
+  const listCount = lists.length || board.list_count || 0;
+  const count = lists.length
+    ? lists.reduce((a, l) => a + (l.cards?.length || 0), 0)
     : board.card_count || 0;
 
   return (

@@ -1,6 +1,15 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { Sparkles, Plus, Search, Crown, Lock } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import {
+  Sparkles,
+  Plus,
+  Search,
+  Crown,
+  Lock,
+  CalendarClock,
+  CheckCircle2,
+  AlertTriangle,
+} from "lucide-react";
 import { usePulseStore } from "@/store/usePulseStore";
 import { users, templates } from "@/lib/mockData";
 import { api } from "@/lib/api";
@@ -23,8 +32,16 @@ import { Lottie } from "lottie-react";
 import loadingAnimation from "@/assets/animation/loadingbar.json";
 
 export default function Home() {
-  const { boards, user, addBoard, fetchBoards, plan, openUpgradeModal } =
-    usePulseStore();
+  const {
+    boards,
+    user,
+    addBoard,
+    fetchBoards,
+    weeklySummary,
+    fetchWeeklySummary,
+    plan,
+    openUpgradeModal,
+  } = usePulseStore();
   const [search, setSearch] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
   const [template, setTemplate] = useState(null);
@@ -96,16 +113,39 @@ export default function Home() {
 
   useEffect(() => {
     fetchBoards();
-  }, []);
+    fetchWeeklySummary();
+  }, [fetchBoards, fetchWeeklySummary]);
+
+  const openCardsTotal = boards.reduce(
+    (a, b) =>
+      a +
+      ((b.lists || []).length
+        ? (b.lists || []).reduce(
+            (x, l) =>
+              x + (l.cards || []).filter((c) => !c.is_completed).length,
+            0,
+          )
+        : Number(b.open_card_count ?? b.card_count) || 0),
+    0,
+  );
+
+  const dueThisWeekCount =
+    weeklySummary?.dueThisWeekCount ??
+    boards.reduce((a, b) => a + (Number(b.due_this_week_count) || 0), 0);
+  const overdueCount =
+    weeklySummary?.overdueCount ??
+    boards.reduce((a, b) => a + (Number(b.overdue_count) || 0), 0);
+  const completedThisWeekCount = weeklySummary?.completedThisWeekCount ?? 0;
+
   const filtered = boards
     .filter((b) => {
       if (!search) return true;
       const q = search.toLowerCase();
       if (b.name.toLowerCase().includes(q)) return true;
-      return b.lists.some(
+      return (b.lists || []).some(
         (l) =>
           l.name.toLowerCase().includes(q) ||
-          l.cards.some((c) => c.title.toLowerCase().includes(q)),
+          (l.cards || []).some((c) => c.title.toLowerCase().includes(q)),
       );
     })
     .sort((a, b) => {
@@ -264,7 +304,7 @@ export default function Home() {
             </Button>
           </div>
         </div>
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <Stat
             label="Active boards"
             value={boards.length}
@@ -272,29 +312,140 @@ export default function Home() {
           />
           <Stat
             label="Open cards"
-            value={boards.reduce(
-              (a, b) =>
-                a +
-                (b.lists.length
-                  ? b.lists.reduce((x, l) => x + l.cards.length, 0)
-                  : Number(b.card_count) || 0),
-              0,
-            )}
+            value={openCardsTotal}
             detail="Keep the momentum going"
           />
           <Stat
             label="Due this week"
-            value="4"
-            detail="2 need your attention"
-            danger
+            value={dueThisWeekCount}
+            detail={
+              overdueCount > 0
+                ? `${overdueCount} overdue need attention`
+                : `${completedThisWeekCount} completed this week`
+            }
+            danger={overdueCount > 0}
           />
         </section>
+
+        {/* Real-Time Weekly Updates Section */}
+        <section className="bg-panel rounded-xl border border-border p-4 md:p-5 mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <CalendarClock size={17} className="text-accent" />
+              <h2 className="font-bold text-sm md:text-base">Weekly Updates</h2>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success/15 text-success text-[10px] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
+                Live
+              </span>
+            </div>
+            <span className="text-xs text-textSecondary">
+              {dueThisWeekCount} due this week · {overdueCount} overdue ·{" "}
+              {completedThisWeekCount} completed
+            </span>
+          </div>
+
+          {!weeklySummary ||
+          ((weeklySummary.dueCards || []).length === 0 &&
+            (weeklySummary.recentCompleted || []).length === 0) ? (
+            <div className="text-xs text-textSecondary py-3 bg-panelAlt rounded-lg px-3 border border-border/60">
+              No cards due this week or completed recently. Add due dates or complete tasks on any board to see live weekly updates here.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Upcoming / Overdue Cards */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-textSecondary">
+                  Due & Overdue This Week
+                </div>
+                {(weeklySummary.dueCards || []).length === 0 ? (
+                  <p className="text-xs text-textSecondary bg-panelAlt rounded-lg p-3">
+                    You're all caught up on due dates for this week!
+                  </p>
+                ) : (
+                  (weeklySummary.dueCards || []).slice(0, 4).map((c) => (
+                    <Link
+                      key={c.id}
+                      to={`/board/${c.board_id}`}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-panelAlt hover:bg-nested/70 border border-border/70 transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {c.is_overdue ? (
+                          <AlertTriangle size={14} className="text-danger shrink-0" />
+                        ) : (
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: c.board_color || "#F5CB5C" }}
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-textPrimary truncate">
+                            {c.title}
+                          </div>
+                          <div className="text-[11px] text-textSecondary truncate">
+                            {c.board_name} · {c.list_name}
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className={cx(
+                          "text-[11px] font-medium shrink-0 px-2 py-0.5 rounded-full",
+                          c.is_overdue
+                            ? "bg-danger/15 text-danger"
+                            : "bg-accent/25 text-textPrimary",
+                        )}
+                      >
+                        {c.is_overdue ? "Overdue · " : ""}
+                        {new Date(c.due_date).toLocaleDateString()}
+                      </span>
+                    </Link>
+                  ))
+                )}
+              </div>
+
+              {/* Completed This Week */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-textSecondary">
+                  Completed This Week
+                </div>
+                {(weeklySummary.recentCompleted || []).length === 0 ? (
+                  <p className="text-xs text-textSecondary bg-panelAlt rounded-lg p-3">
+                    No tasks marked completed in the last 7 days yet.
+                  </p>
+                ) : (
+                  (weeklySummary.recentCompleted || []).slice(0, 4).map((c) => (
+                    <Link
+                      key={c.id}
+                      to={`/board/${c.board_id}`}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-panelAlt hover:bg-nested/70 border border-border/70 transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircle2 size={14} className="text-success shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-textPrimary line-through opacity-80 truncate">
+                            {c.title}
+                          </div>
+                          <div className="text-[11px] text-textSecondary truncate">
+                            {c.board_name} · {c.list_name}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-[10px] text-success font-semibold shrink-0">
+                        Done
+                      </span>
+                    </Link>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+
         <div
-          className="flex items-center justify-between mb-4"
+          className="flex flex-wrap items-center justify-between gap-3 mb-4"
           data-tour="boards"
         >
           <h2 className="font-bold text-lg">Your boards</h2>
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-64">
             <Search
               size={16}
               className="absolute left-3 top-2.5 text-textSecondary"
@@ -347,11 +498,18 @@ export default function Home() {
           </div>
         </div>
         <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {templates.map((t) => (
+          {templates.map((t, idx) => (
             <TemplateTile
               key={t.id}
               template={t}
+              isLocked={!plan?.is_premium && idx >= 4}
               onClick={() => {
+                if (!plan?.is_premium && idx >= 4) {
+                  openUpgradeModal(
+                    `Unlock "${t.name}" and all Pro templates with Pulse Premium.`
+                  );
+                  return;
+                }
                 setTemplate(t);
                 setPrompt(t.name);
               }}

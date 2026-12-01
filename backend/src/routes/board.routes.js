@@ -12,6 +12,7 @@ router.post("/", requireAuth, BoardController.create);
 router.patch("/:boardId", BoardController.update);
 router.delete("/:boardId", requireAuth, BoardController.remove);
 router.get("/user/:userId", BoardController.listForUser);
+router.get("/user/:userId/weekly-summary", requireAuth, BoardController.weeklySummary);
 router.post("/full", requireAuth, BoardController.createFull);
 
 export default router;

@@ -95,8 +95,13 @@ export default function UpgradeModal() {
       premium: true,
     },
     {
-      feature: "Slack notifications",
+      feature: "Sipper Chat & Manual Groups",
       free: true,
+      premium: true,
+    },
+    {
+      feature: "Auto Sipper Board Channel & Member Sync",
+      free: false,
       premium: true,
     },
     {

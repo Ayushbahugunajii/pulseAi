@@ -9,7 +9,6 @@ import {
   BarChart3,
   CalendarDays,
   GitBranch,
-  Slack,
   Settings as SettingsIcon,
   ChevronDown,
   Lock,
@@ -17,11 +16,12 @@ import {
 } from "lucide-react";
 import { cx } from "@/lib/utils";
 import Logo from "@/components/ui/Logo";
+import SipperLogo from "@/components/ui/SipperLogo";
 import { usePulseStore } from "@/store/usePulseStore";
 
 export default function Sidebar({ boardId, onClose }) {
   const location = useLocation();
-  const { boards, fetchBoards, user, plan, openUpgradeModal } = usePulseStore();
+  const { boards, fetchBoards, user, plan, openUpgradeModal, slackUnreadTotal } = usePulseStore();
   const [expandedView, setExpandedView] = useState(null);
 
   useEffect(() => {
@@ -295,21 +295,37 @@ export default function Sidebar({ boardId, onClose }) {
         </div>
       )}
       <div className="mt-auto p-3 border-t border-border">
-        <a
-          href="https://slack.com/oauth/v2/authorize?scope=channels:read,chat:write&client_id=pulse-slack"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-nested transition-colors group"
-        >
-          <Slack
-            size={17}
-            className="text-textSecondary group-hover:text-textPrimary"
-          />
-          Connect to Slack
-        </a>
         <Link
-          to="/settings/profile"
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-nested"
+          to="/sipper"
+          onClick={onClose}
+          className={cx(
+            "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors group mb-1",
+            location.pathname === "/sipper"
+              ? "bg-accent/30 border-l-2 border-accent font-semibold text-textPrimary"
+              : "hover:bg-nested text-textPrimary",
+          )}
+          title="Open Sipper (Team Chat)"
+        >
+          <span className="flex items-center gap-3">
+            <SipperLogo size={18} />
+            <span>Sipper</span>
+          </span>
+          {slackUnreadTotal > 0 && (
+            <span className="bg-accent text-accentForeground text-[11px] font-bold px-1.5 py-0.5 rounded-full shadow-xs">
+              {slackUnreadTotal}
+            </span>
+          )}
+        </Link>
+        <Link
+          to="/settings"
+          onClick={onClose}
+          className={cx(
+            "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm",
+            location.pathname.startsWith("/settings") &&
+              location.pathname !== "/settings/members"
+              ? "bg-accent/30 border-l-2 border-accent font-semibold"
+              : "hover:bg-nested",
+          )}
         >
           <SettingsIcon size={17} />
           Settings

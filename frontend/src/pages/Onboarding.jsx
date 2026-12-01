@@ -25,7 +25,7 @@ import { cx } from "@/lib/utils";
 import Logo from "@/components/ui/Logo";
 import Button from "@/components/ui/Button";
 
-const STEPS = ["photo", "profession", "dob", "slack", "source"];
+const ALL_STEPS = ["photo", "profession", "dob", "slack", "source"];
 
 const PRESET_AVATARS = mockUsers.map((u) => u.avatar_url);
 
@@ -116,15 +116,23 @@ export default function Onboarding() {
   if (!user) return <Navigate to="/login" replace />;
   if (user.onboarding_completed) return <Navigate to="/" replace />;
 
+  const STEPS = user?.dob
+    ? ALL_STEPS.filter((s) => s !== "dob")
+    : ALL_STEPS;
+
   const update = (patch) => setData((d) => ({ ...d, ...patch }));
   const today = new Date().toISOString().slice(0, 10);
-  const current = STEPS[step];
+  const current = STEPS[step] || STEPS[0];
   const isLast = step === STEPS.length - 1;
 
   const canContinue = {
     photo: true,
     profession: !!data.profession,
-    dob: !!data.dob && data.dob <= today && data.dob >= "1930-01-01",
+    dob:
+      !!data.dob &&
+      data.dob <= today &&
+      data.dob >= "1900-01-01" &&
+      ageFrom(data.dob) >= 10,
     slack: true,
     source: !!data.referral_source,
   }[current];
@@ -298,14 +306,20 @@ export default function Onboarding() {
               <input
                 type="date"
                 value={data.dob}
-                min="1930-01-01"
+                min="1900-01-01"
                 max={today}
                 onChange={(e) => update({ dob: e.target.value })}
                 className="w-full h-11 mt-6 px-3 rounded-lg border border-border bg-panelAlt text-sm outline-none focus:ring-2 focus:ring-accent"
               />
-              {canContinue && (
-                <p className="text-xs text-textSecondary mt-2">
-                  You're {ageFrom(data.dob)} years old.
+              {data.dob && (
+                <p
+                  className={`text-xs mt-2 ${
+                    ageFrom(data.dob) < 10 ? "text-danger font-semibold" : "text-textSecondary"
+                  }`}
+                >
+                  {ageFrom(data.dob) < 10
+                    ? "You must be at least 10 years old to use Pulse AI."
+                    : `You're ${ageFrom(data.dob)} years old.`}
                 </p>
               )}
             </>

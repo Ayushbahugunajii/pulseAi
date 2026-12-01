@@ -10,10 +10,10 @@ export const PlanService = {
     if (!workspaceId) return { plan: "free", is_premium: false, expires_at: null };
 
     const [rows] = await pool.query(
-      "SELECT id, plan, plan_expires_at FROM workspaces WHERE id = ?",
+      "SELECT id, plan, plan_expires_at, auto_sync_sipper FROM workspaces WHERE id = ?",
       [workspaceId]
     );
-    if (!rows.length) return { plan: "free", is_premium: false, expires_at: null };
+    if (!rows.length) return { plan: "free", is_premium: false, expires_at: null, auto_sync_sipper: false };
 
     const ws = rows[0];
     const rawPlan = ws.plan || "free";
@@ -26,6 +26,7 @@ export const PlanService = {
         is_premium: false,
         expires_at: ws.plan_expires_at,
         is_expired: true,
+        auto_sync_sipper: false,
       };
     }
 
@@ -36,6 +37,7 @@ export const PlanService = {
       is_premium: isPremium,
       expires_at: ws.plan_expires_at,
       is_expired: false,
+      auto_sync_sipper: Boolean(isPremium && ws.auto_sync_sipper),
     };
   },
 
@@ -86,8 +88,9 @@ export const PlanService = {
       is_premium: isPremium,
       expires_at: planInfo.expires_at,
       is_expired: Boolean(planInfo.is_expired),
+      auto_sync_sipper: Boolean(planInfo.auto_sync_sipper),
       limits: {
-        boards: isPremium ? Infinity : 3,
+        boards: Infinity,
         members: isPremium ? Infinity : 5,
         ai_subtasks_comments_per_day: isPremium ? 100 : 5,
         ai_board_generation_total: isPremium ? Infinity : 2,
@@ -98,6 +101,8 @@ export const PlanService = {
         automations: isPremium ? Infinity : 2,
         board_colors: isPremium ? "unlimited" : "presets_5",
         export_csv: isPremium,
+        slack_auto_channel: true,
+        slack_auto_sync: isPremium,
       },
       usage: {
         boards: boardsCount,
@@ -106,30 +111,6 @@ export const PlanService = {
         ai_board_generation_total: aiBoardTotal,
       },
     };
-  },
-
-  /**
-   * Enforces board creation limit (Free: max 3).
-   */
-  async checkBoardLimit(workspaceId) {
-    const { is_premium } = await this.getEffectivePlan(workspaceId);
-    if (is_premium) return;
-
-    const [rows] = await pool.query(
-      "SELECT COUNT(*) AS total FROM boards WHERE workspace_id = ?",
-      [workspaceId]
-    );
-    const count = Number(rows[0]?.total || 0);
-    if (count >= 3) {
-      const err = new Error(
-        "You've reached the limit of 3 boards on the Free plan. Upgrade to Premium for unlimited boards."
-      );
-      err.status = 403;
-      err.code = "PLAN_LIMIT";
-      err.feature = "boards";
-      err.limit = 3;
-      throw err;
-    }
   },
 
   /**
@@ -248,6 +229,23 @@ export const PlanService = {
       err.status = 403;
       err.code = "PLAN_LIMIT";
       err.feature = "export_csv";
+      err.limit = 0;
+      throw err;
+    }
+  },
+
+  /**
+   * Enforces automatic board member synchronization to Sipper channels (Premium only).
+   */
+  async checkSlackAutoSyncAllowed(workspaceId) {
+    const { is_premium } = await this.getEffectivePlan(workspaceId);
+    if (!is_premium) {
+      const err = new Error(
+        "Automatically adding board members to their associated Sipper channel is a Premium feature. Free users can invite channel members manually."
+      );
+      err.status = 403;
+      err.code = "PLAN_LIMIT";
+      err.feature = "slack_auto_sync";
       err.limit = 0;
       throw err;
     }

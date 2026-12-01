@@ -1,21 +1,60 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { AuthModel } from "../models/auth.model.js";
+import { AuthModel, calculateAge } from "../models/auth.model.js";
 import { WorkspaceModel } from "../models/workspace.model.js";
 import { PlanService } from "../services/plan.service.js";
+import { GoogleAuthService } from "../services/googleAuth.service.js";
 import { pool } from "../db/connection.js";
 
+function issueJwt(user) {
+  return jwt.sign(
+    { userId: user.id, email: user.email },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" },
+  );
+}
+
 export const AuthController = {
+  async config(req, res) {
+    res.json({
+      googleClientId: process.env.GOOGLE_CLIENT_ID || null,
+    });
+  },
+
   async signup(req, res) {
     try {
-      const { name, email, password } = req.body;
+      const { name, email, password, dob } = req.body;
       if (!name || !email || !password) {
         return res
           .status(400)
           .json({ error: "Name, email and password are required" });
       }
+      if (String(password).length < 6) {
+        return res
+          .status(400)
+          .json({ error: "Password must be at least 6 characters" });
+      }
 
-      const existing = await AuthModel.findByEmail(email);
+      // First-time user age verification (minimum 10 years old)
+      if (!dob) {
+        return res
+          .status(400)
+          .json({ error: "Date of birth is required for age verification" });
+      }
+      const age = calculateAge(dob);
+      if (age === null || age < 0) {
+        return res
+          .status(400)
+          .json({ error: "Please enter a valid date of birth" });
+      }
+      if (age < 10) {
+        return res.status(400).json({
+          error: "You must be at least 10 years old to create a Pulse AI account.",
+        });
+      }
+
+      const cleanEmail = String(email).trim().toLowerCase();
+      const existing = await AuthModel.findByEmail(cleanEmail);
       if (existing) {
         return res
           .status(409)
@@ -23,10 +62,15 @@ export const AuthController = {
       }
 
       const passwordHash = await bcrypt.hash(password, 10);
-      const user = await AuthModel.create({ name, email, passwordHash });
-      const publicUser = await AuthModel.findById(user.id);
+      const user = await AuthModel.create({
+        name: String(name).trim(),
+        email: cleanEmail,
+        passwordHash,
+        dob,
+        authProvider: "local",
+      });
       const workspace = await WorkspaceModel.create({
-        name: `${name}'s Workspace`,
+        name: `${String(name).trim()}'s Workspace`,
       });
       await WorkspaceModel.addMember({
         workspaceId: workspace.id,
@@ -34,17 +78,12 @@ export const AuthController = {
         role: "owner",
       });
 
-      const token = jwt.sign(
-        { userId: user.id, email: user.email },
-        process.env.JWT_SECRET,
-        { expiresIn: "7d" },
-      );
-
+      const token = issueJwt(user);
       const plan = await PlanService.getPlanDetails(workspace.id, user.id);
 
       res.status(201).json({
         token,
-        user: publicUser,
+        user,
         workspace,
         plan,
       });
@@ -66,18 +105,18 @@ export const AuthController = {
       if (!user) {
         return res.status(401).json({ error: "Invalid email or password" });
       }
+      if (!user.password_hash) {
+        return res.status(401).json({
+          error: "This account uses Google Sign-In. Please continue with Google.",
+        });
+      }
 
       const match = await bcrypt.compare(password, user.password_hash);
       if (!match) {
         return res.status(401).json({ error: "Invalid email or password" });
       }
 
-      const token = jwt.sign(
-        { userId: user.id, email: user.email },
-        process.env.JWT_SECRET,
-        { expiresIn: "7d" },
-      );
-
+      const token = issueJwt(user);
       const workspace = await WorkspaceModel.getForUser(user.id);
       const publicUser = await AuthModel.findById(user.id);
       const plan = await PlanService.getPlanDetails(workspace?.id, user.id);
@@ -90,6 +129,109 @@ export const AuthController = {
       });
     } catch (err) {
       res.status(500).json({ error: err.message });
+    }
+  },
+
+  async googleAuth(req, res) {
+    try {
+      const { credential, accessToken, dob, pendingToken } = req.body;
+
+      let googleProfile = null;
+      if (pendingToken) {
+        googleProfile = GoogleAuthService.verifyPendingDobToken(pendingToken);
+      } else if (credential) {
+        googleProfile = await GoogleAuthService.verifyIdToken(credential);
+      } else if (accessToken) {
+        googleProfile = await GoogleAuthService.verifyAccessToken(accessToken);
+      } else {
+        return res.status(401).json({
+          error:
+            "Verified Google OAuth token is required. Manual email addresses are not accepted.",
+        });
+      }
+
+      // Check existing account by verified googleId or verified email
+      let existingUser =
+        (await AuthModel.findByGoogleId(googleProfile.googleId)) ||
+        (await AuthModel.findByEmail(googleProfile.email));
+
+      if (existingUser) {
+        if (!existingUser.google_id) {
+          await AuthModel.linkGoogleAccount(
+            existingUser.id,
+            googleProfile.googleId,
+            googleProfile.avatarUrl,
+          );
+        }
+        const workspace = await WorkspaceModel.getForUser(existingUser.id);
+        const publicUser = await AuthModel.findById(existingUser.id);
+        const plan = await PlanService.getPlanDetails(workspace?.id, existingUser.id);
+        const token = issueJwt(publicUser);
+
+        return res.json({
+          token,
+          user: publicUser,
+          workspace,
+          plan,
+        });
+      }
+
+      // New Google registration requires age >= 10 verification
+      if (!dob) {
+        const signedPending = GoogleAuthService.createPendingDobToken(googleProfile);
+        return res.status(200).json({
+          requires_dob: true,
+          pendingToken: signedPending,
+          profile: {
+            name: googleProfile.name,
+            email: googleProfile.email,
+            avatar_url: googleProfile.avatarUrl,
+          },
+        });
+      }
+
+      const age = calculateAge(dob);
+      if (age === null || age < 0) {
+        return res
+          .status(400)
+          .json({ error: "Please enter a valid date of birth" });
+      }
+      if (age < 10) {
+        return res.status(400).json({
+          error: "You must be at least 10 years old to create a Pulse AI account.",
+        });
+      }
+
+      const createdUser = await AuthModel.create({
+        name: googleProfile.name,
+        email: googleProfile.email,
+        passwordHash: null,
+        dob,
+        authProvider: "google",
+        googleId: googleProfile.googleId,
+        avatarUrl: googleProfile.avatarUrl,
+      });
+
+      const workspace = await WorkspaceModel.create({
+        name: `${createdUser.name}'s Workspace`,
+      });
+      await WorkspaceModel.addMember({
+        workspaceId: workspace.id,
+        userId: createdUser.id,
+        role: "owner",
+      });
+
+      const token = issueJwt(createdUser);
+      const plan = await PlanService.getPlanDetails(workspace.id, createdUser.id);
+
+      return res.status(201).json({
+        token,
+        user: createdUser,
+        workspace,
+        plan,
+      });
+    } catch (err) {
+      return res.status(err.status || 401).json({ error: err.message });
     }
   },
 
@@ -145,11 +287,28 @@ export const AuthController = {
           .status(400)
           .json({ error: "Please choose a valid profession" });
       }
-      if (!dob || isNaN(Date.parse(dob)) || new Date(dob) > new Date()) {
+
+      const existing = await AuthModel.findById(req.userId);
+      const effectiveDob = dob || existing?.dob;
+      if (!effectiveDob) {
         return res
           .status(400)
           .json({ error: "Please enter a valid date of birth" });
       }
+      if (dob) {
+        const age = calculateAge(dob);
+        if (age === null || age < 0) {
+          return res
+            .status(400)
+            .json({ error: "Please enter a valid date of birth" });
+        }
+        if (age < 10) {
+          return res.status(400).json({
+            error: "You must be at least 10 years old to use Pulse AI.",
+          });
+        }
+      }
+
       if (!SOURCES.includes(referral_source)) {
         return res
           .status(400)
@@ -168,7 +327,7 @@ export const AuthController = {
       const user = await AuthModel.completeOnboarding(req.userId, {
         avatarUrl,
         profession,
-        dob,
+        dob: dob || null,
         slackId: slack_id,
         referralSource: referral_source,
       });
@@ -202,10 +361,18 @@ export const AuthController = {
           .status(400)
           .json({ error: "Please choose a valid profession" });
       }
-      if (dob && (isNaN(Date.parse(dob)) || new Date(dob) > new Date())) {
-        return res
-          .status(400)
-          .json({ error: "Please enter a valid date of birth" });
+      if (dob) {
+        const age = calculateAge(dob);
+        if (age === null || age < 0) {
+          return res
+            .status(400)
+            .json({ error: "Please enter a valid date of birth" });
+        }
+        if (age < 10) {
+          return res.status(400).json({
+            error: "Minimum age requirement is 10 years old.",
+          });
+        }
       }
       if (slack_id && slack_id.length > 50) {
         return res.status(400).json({ error: "Slack ID is too long" });
@@ -226,6 +393,63 @@ export const AuthController = {
       });
 
       res.json({ user });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+
+  async updatePreferences(req, res) {
+    try {
+      const { theme, notifications } = req.body;
+      const ALLOWED_THEMES = ["light", "slate", "dark"];
+      if (theme && !ALLOWED_THEMES.includes(theme)) {
+        return res.status(400).json({ error: "Invalid theme preference" });
+      }
+      const user = await AuthModel.updatePreferences(req.userId, {
+        theme,
+        notifications,
+      });
+      res.json({ user });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+
+  async changePassword(req, res) {
+    try {
+      const { currentPassword, newPassword } = req.body;
+      if (!newPassword || String(newPassword).length < 6) {
+        return res
+          .status(400)
+          .json({ error: "New password must be at least 6 characters" });
+      }
+
+      const [rows] = await pool.query(
+        "SELECT id, password_hash FROM users WHERE id = ? LIMIT 1",
+        [req.userId],
+      );
+      const rawUser = rows[0];
+      if (!rawUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      if (rawUser.password_hash) {
+        if (!currentPassword) {
+          return res
+            .status(400)
+            .json({ error: "Current password is required" });
+        }
+        const ok = await bcrypt.compare(currentPassword, rawUser.password_hash);
+        if (!ok) {
+          return res
+            .status(401)
+            .json({ error: "Current password is incorrect" });
+        }
+      }
+
+      const newHash = await bcrypt.hash(newPassword, 10);
+      const user = await AuthModel.updatePassword(req.userId, newHash);
+      res.json({ message: "Password updated successfully", user });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

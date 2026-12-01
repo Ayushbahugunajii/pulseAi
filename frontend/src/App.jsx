@@ -7,7 +7,9 @@ import Home from "@/pages/Home";
 import BoardView from "@/pages/BoardView";
 import Settings from "@/pages/Settings";
 import Onboarding from "@/pages/Onboarding";
+import Sipper from "@/pages/Sipper";
 import StartupLoader from "@/components/ui/StartupLoader";
+import { getSocket } from "@/lib/socket";
 
 export default function App() {
   const [startupDone, setStartupDone] = useState(false);
@@ -15,8 +17,10 @@ export default function App() {
     restoreSession,
     authChecked,
     user,
+    workspace,
     fetchNotifications,
     fetchBoards,
+    fetchWeeklySummary,
   } = usePulseStore();
 
   useEffect(() => {
@@ -28,17 +32,29 @@ export default function App() {
 
     fetchNotifications();
     fetchBoards();
+    fetchWeeklySummary();
+
+    const socket = getSocket();
+    socket.emit("user:online", { userId: user.id, workspaceId: workspace?.id });
+
+    const handleBoardUpdated = () => {
+      fetchBoards();
+      fetchWeeklySummary();
+    };
+    socket.on("board:updated", handleBoardUpdated);
 
     const interval = setInterval(() => {
       if (document.hidden) return;
       fetchNotifications();
       fetchBoards();
+      fetchWeeklySummary();
     }, 5000);
 
     const onVisibilityChange = () => {
       if (!document.hidden) {
         fetchNotifications();
         fetchBoards();
+        fetchWeeklySummary();
       }
     };
 
@@ -46,9 +62,10 @@ export default function App() {
 
     return () => {
       clearInterval(interval);
+      socket.off("board:updated", handleBoardUpdated);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [user, fetchNotifications, fetchBoards]);
+  }, [user, workspace?.id, fetchNotifications, fetchBoards, fetchWeeklySummary]);
 
   return (
     <>
@@ -87,6 +104,14 @@ export default function App() {
             }
           />
           <Route
+            path="/settings"
+            element={
+              <Protected>
+                <Settings />
+              </Protected>
+            }
+          />
+          <Route
             path="/settings/profile"
             element={
               <Protected>
@@ -94,6 +119,16 @@ export default function App() {
               </Protected>
             }
           />
+          <Route
+            path="/sipper"
+            element={
+              <Protected>
+                <Sipper />
+              </Protected>
+            }
+          />
+          <Route path="/chat" element={<Navigate to="/sipper" replace />} />
+          <Route path="/slack" element={<Navigate to="/sipper" replace />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

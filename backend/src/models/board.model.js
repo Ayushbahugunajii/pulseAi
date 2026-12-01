@@ -42,7 +42,23 @@ export const BoardModel = {
                 WHERE lists.board_id = boards.id) AS card_count,
               (SELECT COUNT(*) FROM cards
                  JOIN lists ON lists.id = cards.list_id
-                WHERE lists.board_id = boards.id AND cards.is_completed = 1) AS completed_card_count
+                WHERE lists.board_id = boards.id AND (cards.is_completed = 0 OR cards.is_completed IS NULL)) AS open_card_count,
+              (SELECT COUNT(*) FROM cards
+                 JOIN lists ON lists.id = cards.list_id
+                WHERE lists.board_id = boards.id AND cards.is_completed = 1) AS completed_card_count,
+              (SELECT COUNT(*) FROM cards
+                 JOIN lists ON lists.id = cards.list_id
+                WHERE lists.board_id = boards.id
+                  AND (cards.is_completed = 0 OR cards.is_completed IS NULL)
+                  AND cards.due_date IS NOT NULL
+                  AND DATE(cards.due_date) >= CURDATE()
+                  AND DATE(cards.due_date) <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)) AS due_this_week_count,
+              (SELECT COUNT(*) FROM cards
+                 JOIN lists ON lists.id = cards.list_id
+                WHERE lists.board_id = boards.id
+                  AND (cards.is_completed = 0 OR cards.is_completed IS NULL)
+                  AND cards.due_date IS NOT NULL
+                  AND DATE(cards.due_date) < CURDATE()) AS overdue_count
          FROM boards
          JOIN workspaces ON boards.workspace_id = workspaces.id
          LEFT JOIN workspace_members
@@ -57,6 +73,67 @@ export const BoardModel = {
       [userId, userId],
     );
     return rows;
+  },
+
+  async getWeeklySummaryForUser(userId) {
+    const [rows] = await pool.query(
+      `SELECT DISTINCT
+          c.id, c.title, c.due_date, c.is_completed, c.completed_at, c.created_at,
+          l.name AS list_name,
+          b.id AS board_id, b.name AS board_name, b.color AS board_color
+       FROM cards c
+       JOIN lists l ON l.id = c.list_id
+       JOIN boards b ON b.id = l.board_id
+       LEFT JOIN workspace_members wm
+         ON b.workspace_id = wm.workspace_id AND wm.user_id = ?
+       LEFT JOIN board_members bm
+         ON b.id = bm.board_id AND bm.user_id = ?
+       WHERE (wm.user_id IS NOT NULL OR bm.user_id IS NOT NULL)
+         AND (
+           ((c.is_completed = 0 OR c.is_completed IS NULL) AND c.due_date IS NOT NULL AND DATE(c.due_date) <= DATE_ADD(CURDATE(), INTERVAL 7 DAY))
+           OR (c.is_completed = 1 AND c.completed_at >= DATE_SUB(NOW(), INTERVAL 7 DAY))
+           OR c.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+         )
+       ORDER BY c.is_completed ASC, COALESCE(c.due_date, c.created_at) ASC
+       LIMIT 30`,
+      [userId, userId],
+    );
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const nextWeek = new Date(today);
+    nextWeek.setDate(nextWeek.getDate() + 7);
+
+    const dueThisWeekCards = [];
+    const overdueCards = [];
+    const completedThisWeekCards = [];
+
+    for (const row of rows) {
+      if (row.is_completed) {
+        if (row.completed_at && new Date(row.completed_at) >= new Date(Date.now() - 7 * 86400000)) {
+          completedThisWeekCards.push(row);
+        }
+        continue;
+      }
+      if (row.due_date) {
+        const due = new Date(row.due_date);
+        due.setHours(0, 0, 0, 0);
+        if (due < today) {
+          overdueCards.push({ ...row, is_overdue: true });
+        } else if (due <= nextWeek) {
+          dueThisWeekCards.push({ ...row, is_overdue: false });
+        }
+      }
+    }
+
+    return {
+      dueThisWeekCount: dueThisWeekCards.length,
+      overdueCount: overdueCards.length,
+      completedThisWeekCount: completedThisWeekCards.length,
+      dueCards: [...overdueCards, ...dueThisWeekCards].slice(0, 8),
+      recentCompleted: completedThisWeekCards.slice(0, 5),
+      updatedAt: new Date().toISOString(),
+    };
   },
 
   async update(boardId, name) {
