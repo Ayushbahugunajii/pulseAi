@@ -9,36 +9,43 @@ export const PlanService = {
   async getEffectivePlan(workspaceId) {
     if (!workspaceId) return { plan: "free", is_premium: false, expires_at: null };
 
-    const [rows] = await pool.query(
-      "SELECT id, plan, plan_expires_at, auto_sync_sipper FROM workspaces WHERE id = ?",
-      [workspaceId]
-    );
-    if (!rows.length) return { plan: "free", is_premium: false, expires_at: null, auto_sync_sipper: false };
+    try {
+      const [rows] = await pool.query(
+        "SELECT id, plan, plan_expires_at, auto_sync_sipper FROM workspaces WHERE id = ?",
+        [workspaceId]
+      );
+      if (!rows.length) {
+        return { plan: "free", is_premium: false, expires_at: null, auto_sync_sipper: false };
+      }
 
-    const ws = rows[0];
-    const rawPlan = ws.plan || "free";
-    const expiresAt = ws.plan_expires_at ? new Date(ws.plan_expires_at) : null;
+      const ws = rows[0];
+      const rawPlan = ws.plan || "free";
+      const expiresAt = ws.plan_expires_at ? new Date(ws.plan_expires_at) : null;
 
-    if (rawPlan !== "free" && expiresAt && expiresAt < new Date()) {
+      if (rawPlan !== "free" && expiresAt && expiresAt < new Date()) {
+        return {
+          plan: "free",
+          raw_plan: rawPlan,
+          is_premium: false,
+          expires_at: ws.plan_expires_at,
+          is_expired: true,
+          auto_sync_sipper: false,
+        };
+      }
+
+      const isPremium = rawPlan === "monthly" || rawPlan === "yearly";
       return {
-        plan: "free",
+        plan: isPremium ? rawPlan : "free",
         raw_plan: rawPlan,
-        is_premium: false,
+        is_premium: isPremium,
         expires_at: ws.plan_expires_at,
-        is_expired: true,
-        auto_sync_sipper: false,
+        is_expired: false,
+        auto_sync_sipper: Boolean(isPremium && ws.auto_sync_sipper),
       };
+    } catch (err) {
+      console.error("PlanService.getEffectivePlan fallback:", err.message);
+      return { plan: "free", is_premium: false, expires_at: null, auto_sync_sipper: false };
     }
-
-    const isPremium = rawPlan === "monthly" || rawPlan === "yearly";
-    return {
-      plan: isPremium ? rawPlan : "free",
-      raw_plan: rawPlan,
-      is_premium: isPremium,
-      expires_at: ws.plan_expires_at,
-      is_expired: false,
-      auto_sync_sipper: Boolean(isPremium && ws.auto_sync_sipper),
-    };
   },
 
   /**
@@ -69,17 +76,21 @@ export const PlanService = {
     let aiBoardTotal = 0;
 
     if (userId) {
-      const [aiTodayRows] = await pool.query(
-        "SELECT count FROM ai_usage WHERE user_id = ? AND usage_date = CURDATE() AND kind = 'subtasks_comments'",
-        [userId]
-      );
-      aiTodayCount = Number(aiTodayRows[0]?.count || 0);
+      try {
+        const [aiTodayRows] = await pool.query(
+          "SELECT count FROM ai_usage WHERE user_id = ? AND usage_date = CURDATE() AND kind = 'subtasks_comments'",
+          [userId]
+        );
+        aiTodayCount = Number(aiTodayRows[0]?.count || 0);
 
-      const [aiBoardRows] = await pool.query(
-        "SELECT SUM(count) AS total FROM ai_usage WHERE user_id = ? AND kind = 'board_generation'",
-        [userId]
-      );
-      aiBoardTotal = Number(aiBoardRows[0]?.total || 0);
+        const [aiBoardRows] = await pool.query(
+          "SELECT SUM(count) AS total FROM ai_usage WHERE user_id = ? AND kind = 'board_generation'",
+          [userId]
+        );
+        aiBoardTotal = Number(aiBoardRows[0]?.total || 0);
+      } catch (err) {
+        console.error("PlanService ai_usage fallback:", err.message);
+      }
     }
 
     return {

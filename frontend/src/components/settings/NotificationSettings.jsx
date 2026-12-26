@@ -35,7 +35,7 @@ export default function NotificationSettings() {
         desktop: true,
         sipper_mentions: true,
         weekly_digest: true,
-      }
+      },
   );
   const [saved, setSaved] = useState(false);
 
@@ -56,20 +56,20 @@ export default function NotificationSettings() {
   };
 
   return (
-    <section className="bg-panel rounded-xl border border-border p-5 md:p-6">
+    <section className="bg-panel rounded-[14px] border border-border p-5 md:p-6 shadow-soft">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="font-bold text-base flex items-center gap-2">
-            <Bell size={16} className="text-accent" />
+          <h2 className="text-[17px] leading-[22px] font-semibold text-textPrimary flex items-center gap-2">
+            <Bell size={17} className="text-textPrimary" />
             Notification Preferences
           </h2>
-          <p className="text-xs text-textSecondary mt-1">
+          <p className="text-[13px] leading-[18px] text-textSecondary mt-1">
             Control which updates and alerts Pulse AI sends you.
           </p>
         </div>
         {saved && (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
-            <Check size={13} /> Saved
+          <span className="inline-flex items-center gap-1 text-[13px] leading-[18px] font-semibold text-success">
+            <Check size={14} /> Saved
           </span>
         )}
       </div>
@@ -83,26 +83,34 @@ export default function NotificationSettings() {
               className="flex items-center justify-between py-3.5 gap-4"
             >
               <div>
-                <div className="text-sm font-semibold">{item.label}</div>
-                <div className="text-xs text-textSecondary mt-0.5">
+                <div className="text-[15px] leading-[20px] font-semibold text-textPrimary">
+                  {item.label}
+                </div>
+                <div className="text-[13px] leading-[18px] text-textSecondary mt-0.5">
                   {item.detail}
                 </div>
               </div>
               <button
                 type="button"
+                role="switch"
+                aria-checked={on}
+                aria-label={item.label}
                 onClick={() => toggle(item.key)}
-                aria-pressed={on}
-                className={cx(
-                  "w-11 h-6 rounded-full p-1 transition-colors shrink-0 cursor-pointer",
-                  on ? "bg-success" : "bg-nested"
-                )}
+                className="min-w-[52px] min-h-[44px] flex items-center justify-end shrink-0 cursor-pointer"
               >
                 <span
                   className={cx(
-                    "block w-4 h-4 bg-panel rounded-full transition-transform",
-                    on && "translate-x-5"
+                    "w-[50px] h-[30px] rounded-full p-[3px] hig-transition flex items-center",
+                    on ? "bg-success" : "bg-nested",
                   )}
-                />
+                >
+                  <span
+                    className={cx(
+                      "block w-6 h-6 bg-white rounded-full shadow-soft hig-transition",
+                      on ? "translate-x-5" : "translate-x-0",
+                    )}
+                  />
+                </span>
               </button>
             </div>
           );

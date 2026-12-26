@@ -71,26 +71,29 @@ const SOURCES = [
 function OptionCard({ icon: Icon, label, hint, selected, onClick }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       className={cx(
-        "text-left p-3.5 rounded-xl border transition-all duration-200 flex items-start gap-3",
+        "min-h-[44px] text-left p-3.5 rounded-[14px] border hig-transition flex items-start gap-3 cursor-pointer",
         selected
-          ? "border-accent bg-accent/20 shadow-soft"
-          : "border-border bg-panelAlt hover:border-textSecondary",
+          ? "border-accent bg-accentTint shadow-soft"
+          : "border-border bg-panelAlt hover:bg-nested",
       )}
     >
       <span
         className={cx(
-          "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors",
-          selected ? "bg-accent" : "bg-nested",
+          "w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 hig-transition",
+          selected ? "bg-btnBg text-btnFg" : "bg-panel text-textPrimary",
         )}
       >
         <Icon size={17} />
       </span>
       <span className="min-w-0 self-center">
-        <span className="block text-sm font-semibold">{label}</span>
+        <span className="block text-[15px] leading-[20px] font-semibold text-textPrimary">
+          {label}
+        </span>
         {hint && (
-          <span className="block text-xs text-textSecondary mt-0.5">
+          <span className="block text-[13px] leading-[18px] text-textSecondary mt-0.5">
             {hint}
           </span>
         )}
@@ -181,28 +184,29 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="min-h-screen bg-page flex flex-col items-center justify-center p-6">
+    <div className="min-h-screen bg-page flex flex-col items-center justify-center p-6 text-textPrimary">
       <div className="mb-6">
         <Logo />
       </div>
-      <div className="w-full max-w-lg bg-panel border border-border rounded-2xl shadow-medium p-6 md:p-8">
-        <div className="flex items-center justify-between text-xs text-textSecondary mb-2">
+      <div className="w-full max-w-lg bg-panel border border-border rounded-[14px] shadow-medium p-6 md:p-8">
+        <div className="flex items-center justify-between text-[13px] leading-[18px] text-textSecondary mb-3">
           <span>
             Step {step + 1} of {STEPS.length}
           </span>
           {step > 0 && (
             <button
+              type="button"
               onClick={() => setStep(step - 1)}
-              className="flex items-center gap-1 hover:text-textPrimary transition-colors"
+              className="min-h-[44px] px-4 rounded-full bg-btnBg text-btnFg border border-black/15 dark:border-white/20 text-[13px] leading-[18px] font-semibold flex items-center gap-1.5 hover:opacity-90 hig-transition cursor-pointer"
             >
-              <ArrowLeft size={13} />
+              <ArrowLeft size={14} />
               Back
             </button>
           )}
         </div>
         <div className="h-1.5 bg-nested rounded-full overflow-hidden mb-7">
           <div
-            className="h-full bg-accent rounded-full transition-all duration-500 ease-out"
+            className="h-full bg-btnBg dark:bg-white rounded-full hig-transition"
             style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
           />
         </div>
@@ -210,10 +214,10 @@ export default function Onboarding() {
         <div key={current} className="animate-fade-in-up">
           {current === "photo" && (
             <>
-              <h1 className="text-2xl font-bold tracking-tight">
+              <h1 className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-textPrimary">
                 Welcome, {user.name?.split(" ")[0]}
               </h1>
-              <p className="text-sm text-textSecondary mt-1.5">
+              <p className="text-[15px] leading-[20px] text-textSecondary mt-1.5">
                 Add a profile photo so your team recognises you. Skip it and
                 we'll use a default avatar.
               </p>
@@ -225,8 +229,10 @@ export default function Onboarding() {
                     className="w-28 h-28 rounded-full object-cover border-4 border-panel shadow-medium"
                   />
                   <button
+                    type="button"
+                    aria-label="Upload photo"
                     onClick={() => fileRef.current?.click()}
-                    className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-accent flex items-center justify-center shadow-soft hover:brightness-95"
+                    className="absolute bottom-0 right-0 w-11 h-11 rounded-full bg-btnBg text-btnFg border border-black/15 dark:border-white/20 flex items-center justify-center shadow-soft hover:opacity-90 hig-transition cursor-pointer"
                   >
                     <Camera size={16} />
                   </button>
@@ -239,22 +245,23 @@ export default function Onboarding() {
                   onChange={handleFile}
                 />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   className="mt-4"
                   onClick={() => fileRef.current?.click()}
                 >
                   Upload a photo
                 </Button>
-                <p className="text-xs text-textSecondary mt-6 mb-2">
+                <p className="text-[13px] leading-[18px] text-textSecondary mt-6 mb-2">
                   Or pick an avatar
                 </p>
-                <div className="flex gap-3">
+                <div className="flex gap-2.5 flex-wrap justify-center">
                   {PRESET_AVATARS.map((url) => (
                     <button
+                      type="button"
                       key={url}
                       onClick={() => update({ avatar_url: url })}
                       className={cx(
-                        "rounded-full p-0.5 border-2 transition-all duration-200",
+                        "rounded-full p-0.5 border-2 hig-transition cursor-pointer",
                         data.avatar_url === url
                           ? "border-accent scale-110"
                           : "border-transparent hover:border-border",
@@ -274,10 +281,10 @@ export default function Onboarding() {
 
           {current === "profession" && (
             <>
-              <h1 className="text-2xl font-bold tracking-tight">
+              <h1 className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-textPrimary">
                 What do you do?
               </h1>
-              <p className="text-sm text-textSecondary mt-1.5">
+              <p className="text-[15px] leading-[20px] text-textSecondary mt-1.5">
                 This helps us tailor Pulse to the way you work.
               </p>
               <div className="grid sm:grid-cols-2 gap-2.5 mt-6">
@@ -297,10 +304,10 @@ export default function Onboarding() {
 
           {current === "dob" && (
             <>
-              <h1 className="text-2xl font-bold tracking-tight">
+              <h1 className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-textPrimary">
                 When were you born?
               </h1>
-              <p className="text-sm text-textSecondary mt-1.5">
+              <p className="text-[15px] leading-[20px] text-textSecondary mt-1.5">
                 Your date of birth stays private.
               </p>
               <input
@@ -309,12 +316,14 @@ export default function Onboarding() {
                 min="1900-01-01"
                 max={today}
                 onChange={(e) => update({ dob: e.target.value })}
-                className="w-full h-11 mt-6 px-3 rounded-lg border border-border bg-panelAlt text-sm outline-none focus:ring-2 focus:ring-accent"
+                className="w-full min-h-[44px] mt-6 px-3.5 rounded-[10px] border border-border bg-panelAlt text-[15px] leading-[20px] text-textPrimary outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
               />
               {data.dob && (
                 <p
-                  className={`text-xs mt-2 ${
-                    ageFrom(data.dob) < 10 ? "text-danger font-semibold" : "text-textSecondary"
+                  className={`text-[13px] leading-[18px] mt-2 ${
+                    ageFrom(data.dob) < 10
+                      ? "text-danger font-semibold"
+                      : "text-textSecondary"
                   }`}
                 >
                   {ageFrom(data.dob) < 10
@@ -327,10 +336,10 @@ export default function Onboarding() {
 
           {current === "slack" && (
             <>
-              <h1 className="text-2xl font-bold tracking-tight">
+              <h1 className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-textPrimary">
                 Your Slack ID
               </h1>
-              <p className="text-sm text-textSecondary mt-1.5">
+              <p className="text-[15px] leading-[20px] text-textSecondary mt-1.5">
                 Optional. Add it to get task updates in Slack. You can always
                 add it later.
               </p>
@@ -339,9 +348,9 @@ export default function Onboarding() {
                 onChange={(e) => update({ slack_id: e.target.value })}
                 maxLength={50}
                 placeholder="e.g. U01ABC2DEF3 or @yourname"
-                className="w-full h-11 mt-6 px-3 rounded-lg border border-border bg-panelAlt text-sm outline-none focus:ring-2 focus:ring-accent"
+                className="w-full min-h-[44px] mt-6 px-3.5 rounded-[10px] border border-border bg-panelAlt text-[15px] leading-[20px] text-textPrimary outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
               />
-              <p className="text-xs text-textSecondary mt-2">
+              <p className="text-[13px] leading-[18px] text-textSecondary mt-2">
                 In Slack: open your profile, click the three dots, then "Copy
                 member ID".
               </p>
@@ -350,10 +359,10 @@ export default function Onboarding() {
 
           {current === "source" && (
             <>
-              <h1 className="text-2xl font-bold tracking-tight">
+              <h1 className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-textPrimary">
                 How did you hear about Pulse?
               </h1>
-              <p className="text-sm text-textSecondary mt-1.5">
+              <p className="text-[15px] leading-[20px] text-textSecondary mt-1.5">
                 Last one, we promise.
               </p>
               <div className="grid sm:grid-cols-2 gap-2.5 mt-6">
@@ -371,11 +380,13 @@ export default function Onboarding() {
           )}
         </div>
 
-        {error && <p className="text-xs text-danger mt-4">{error}</p>}
+        {error && (
+          <p className="text-[13px] leading-[18px] text-danger mt-4">{error}</p>
+        )}
 
         <div className="flex items-center gap-2 mt-7">
           {current === "slack" && (
-            <Button variant="ghost" onClick={skipSlack}>
+            <Button variant="plain" onClick={skipSlack}>
               Skip for now
             </Button>
           )}

@@ -1,10 +1,9 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
-
 import { api } from "@/lib/api";
-import { toTitleCase } from "@/lib/utils";
+import { toTitleCase, cx } from "@/lib/utils";
 import Modal from "@/components/ui/Modal";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar, AvatarStack } from "@/components/ui/Avatar";
 import useAutoTour from "@/hooks/useAutoTour";
 import {
   DndContext,
@@ -25,13 +24,12 @@ import {
   Download,
   Crown,
   Lock,
-  Palette,
+  CalendarDays,
 } from "lucide-react";
 import { usePulseStore } from "@/store/usePulseStore";
 import AppLayout from "@/components/layout/AppLayout";
 import Button from "@/components/ui/Button";
 import Toast from "@/components/ui/Toast";
-import { AvatarStack } from "@/components/ui/Avatar";
 import KanbanList from "@/components/board/KanbanList";
 import KanbanCard from "@/components/board/KanbanCard";
 import BoardInsight from "@/components/board/BoardInsight";
@@ -57,15 +55,37 @@ export default function BoardView() {
     setBoardFull,
     plan,
     openUpgradeModal,
+    openCalendarModal,
   } = usePulseStore();
 
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
-  const [customHex, setCustomHex] = useState("");
-  const FREE_COLORS = ["#F5CB5C", "#8FB8A8", "#E9A6A6", "#9DB4E0", "#C7B8E8"];
+  const colorPickerRef = useRef(null);
+
+  useEffect(() => {
+    if (!colorPickerOpen) return undefined;
+    const handlePointerDown = (e) => {
+      if (
+        colorPickerRef.current &&
+        !colorPickerRef.current.contains(e.target)
+      ) {
+        setColorPickerOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setColorPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [colorPickerOpen]);
+  const FREE_COLORS = ["#1D1D1F", "#1B7A37", "#B25000", "#7C3AED", "#52525B"];
   const PREMIUM_COLORS = [
-    "#F5CB5C", "#8FB8A8", "#E9A6A6", "#9DB4E0", "#C7B8E8",
-    "#E76F51", "#2A9D8F", "#264653", "#E63946", "#457B9D",
-    "#6D597A", "#355070", "#588157", "#3D5A80", "#EE6C4D",
+    "#1D1D1F", "#1B7A37", "#B25000", "#7C3AED", "#52525B",
+    "#D70015", "#F5CB5C", "#000000", "#8FA898", "#EC4899",
+    "#A2845E", "#3F3F46", "#BF5AF2", "#FF6482", "#30D158",
   ];
 
   const handleExportCsv = async () => {
@@ -107,7 +127,9 @@ export default function BoardView() {
   const sendInvite = usePulseStore((s) => s.sendInvite);
 
   const handleRunAiCommand = async (customPrompt) => {
-    const promptText = (typeof customPrompt === "string" ? customPrompt : command).trim();
+    const promptText = (
+      typeof customPrompt === "string" ? customPrompt : command
+    ).trim();
     if (!promptText || aiPlanning || !board) return;
 
     setAiPlanning(true);
@@ -118,7 +140,9 @@ export default function BoardView() {
       });
 
       if (!res.actions || res.actions.length === 0) {
-        setToast(res.summary || "Pulse found no actionable changes for this command.");
+        setToast(
+          res.summary || "Pulse found no actionable changes for this command.",
+        );
       } else {
         setAiPlan(res);
         setAiModalOpen(true);
@@ -132,7 +156,8 @@ export default function BoardView() {
   };
 
   const handleApplyAiPlan = async (selectedActions) => {
-    if (!selectedActions || selectedActions.length === 0 || aiApplying || !board) return;
+    if (!selectedActions || selectedActions.length === 0 || aiApplying || !board)
+      return;
 
     setAiApplying(true);
     try {
@@ -149,7 +174,9 @@ export default function BoardView() {
 
       setAiModalOpen(false);
       setCommand("");
-      setToast(`Applied ${selectedActions.length} change${selectedActions.length === 1 ? "" : "s"} to "${board.name}"!`);
+      setToast(
+        `Applied ${selectedActions.length} change${selectedActions.length === 1 ? "" : "s"} to "${board.name}"!`,
+      );
     } catch (err) {
       console.error("AI apply changes failed:", err);
       setToast(err.message || "Failed to apply changes");
@@ -195,11 +222,12 @@ export default function BoardView() {
   useEffect(() => {
     fetchBoardDetail(boardId);
   }, [boardId]);
-useAutoTour("board", { ready: !!board, after: "home" });
+  useAutoTour("board", { ready: !!board, after: "home" });
+
   if (!board) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-page select-none">
-        <div className="relative w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center">
+        <div className="relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center">
           <Lottie
             src={loadingAnimation || "/animation/loadingbar.json"}
             autoplay
@@ -258,231 +286,313 @@ useAutoTour("board", { ready: !!board, after: "home" });
 
   return (
     <AppLayout boardId={board.id} boardName={board.name}>
-      <main className="flex-1 flex flex-col min-h-0">
-        <div className="px-5 md:px-7 py-4 border-b border-border bg-panel flex flex-wrap gap-3 items-center">
-          <Link to="/" className="text-textSecondary hover:text-textPrimary">
-            <ChevronLeft size={19} />
-          </Link>
-          <div className="relative flex items-center gap-2">
-            <button
-              onClick={() => setColorPickerOpen(!colorPickerOpen)}
-              className="w-5 h-5 rounded-full border border-black/10 shrink-0 hover:scale-110 transition-transform shadow-sm"
-              style={{ backgroundColor: board.color || "#F5CB5C" }}
-              title="Change board colour"
-            />
-            {colorPickerOpen && (
-              <div
-                className="absolute left-0 top-8 z-30 p-3 bg-panel rounded-xl shadow-large border border-border w-56"
-                onClick={(e) => e.stopPropagation()}
+      <main className="flex-1 flex flex-col min-h-0 overflow-x-hidden">
+        {/* Floating Board Toolbar (Liquid Glass) */}
+        <div className="px-2 pt-2 lg:px-3 shrink-0 space-y-2 z-20">
+          <div className="liquid-glass rounded-[14px] px-2.5 sm:px-4 py-2 flex flex-wrap gap-2 items-center">
+            <Link
+              to="/"
+              aria-label="Back to overview"
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-btnBg text-btnFg border border-black/15 dark:border-white/20 hover:opacity-90 hig-transition shrink-0"
+            >
+              <ChevronLeft size={20} />
+            </Link>
+
+            <div ref={colorPickerRef} className="relative flex items-center gap-1 min-w-0 flex-1 sm:flex-initial">
+              <button
+                type="button"
+                onClick={() => setColorPickerOpen(!colorPickerOpen)}
+                className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center hover:bg-nested hig-transition cursor-pointer shrink-0"
+                title="Change board colour"
+                aria-label="Change board colour"
               >
-                <div className="text-[11px] font-semibold text-textSecondary mb-2 flex items-center justify-between">
-                  <span>Board Colour</span>
-                  {!plan?.is_premium && (
-                    <span className="text-[10px] text-accent">5 Presets</span>
+                <span
+                  className="w-5 h-5 rounded-full border border-black/15 shadow-soft"
+                  style={{
+                    backgroundColor: board.color || "var(--pulse-accent)",
+                  }}
+                />
+              </button>
+
+              {colorPickerOpen && (
+                <div
+                  className="absolute left-0 top-12 z-30 p-3.5 bg-panel border border-border shadow-glass rounded-[14px] w-60 animate-fade-in"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="text-[12px] leading-[16px] font-semibold text-textSecondary mb-2.5 flex items-center justify-between">
+                    <span>Board Colour</span>
+                    {!plan?.is_premium && (
+                      <span className="text-accent">5 Presets</span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1 mb-2.5">
+                    {(plan?.is_premium ? PREMIUM_COLORS : FREE_COLORS).map(
+                      (c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          aria-label={`Color ${c}`}
+                          onClick={() => {
+                            updateBoard(board.id, { color: c });
+                            setColorPickerOpen(false);
+                          }}
+                          className="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
+                        >
+                          <span
+                            className="w-6 h-6 rounded-full border border-black/15 hover:scale-110 hig-transition"
+                            style={{ backgroundColor: c }}
+                          />
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  {plan?.is_premium ? (
+                    <div className="pt-2.5 border-t border-border flex items-center gap-2">
+                      <span className="text-[13px] leading-[18px] text-textSecondary">
+                        Custom:
+                      </span>
+                      <input
+                        type="color"
+                        value={board.color || "#1D1D1F"}
+                        onChange={(e) =>
+                          updateBoard(board.id, { color: e.target.value })
+                        }
+                        className="w-9 h-9 rounded-[10px] border border-border cursor-pointer bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={board.color || ""}
+                        onChange={(e) =>
+                          updateBoard(board.id, { color: e.target.value })
+                        }
+                        placeholder="#HEX"
+                        className="w-24 min-h-[36px] text-[13px] px-2 font-mono bg-panel rounded-[10px] border border-border outline-none uppercase text-textPrimary"
+                      />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setColorPickerOpen(false);
+                        openUpgradeModal(
+                          "Unlock full colour palette and custom hex colors with Pulse Premium.",
+                        );
+                      }}
+                      className="w-full min-h-[44px] pt-2 border-t border-border flex items-center justify-center gap-1.5 text-[13px] leading-[18px] text-accent font-semibold hover:underline cursor-pointer"
+                    >
+                      <Lock size={12} />
+                      Custom hex & more colours
+                    </button>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-2 mb-3">
-                  {(plan?.is_premium ? PREMIUM_COLORS : FREE_COLORS).map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => {
-                        updateBoard(board.id, { color: c });
-                        setColorPickerOpen(false);
-                      }}
-                      className="w-6 h-6 rounded-full border border-black/10 hover:scale-110 transition-transform"
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
-                </div>
-                {plan?.is_premium ? (
-                  <div className="pt-2 border-t border-border flex items-center gap-2">
-                    <span className="text-xs text-textSecondary">Custom:</span>
-                    <input
-                      type="color"
-                      value={board.color || "#F5CB5C"}
-                      onChange={(e) => updateBoard(board.id, { color: e.target.value })}
-                      className="w-7 h-7 rounded border border-border cursor-pointer bg-transparent"
-                    />
-                    <input
-                      type="text"
-                      value={board.color || ""}
-                      onChange={(e) => updateBoard(board.id, { color: e.target.value })}
-                      placeholder="#HEX"
-                      className="w-20 h-7 text-xs px-1.5 font-mono bg-nested rounded border border-border outline-none uppercase"
-                    />
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => {
-                      setColorPickerOpen(false);
-                      openUpgradeModal(
-                        "Unlock full colour palette and custom hex colors with Pulse Premium.",
-                      );
-                    }}
-                    className="w-full pt-2 border-t border-border flex items-center justify-center gap-1.5 text-[11px] text-accent font-semibold hover:underline"
-                  >
-                    <Lock size={11} />
-                    Custom hex & more colours
-                  </button>
-                )}
-              </div>
-            )}
-            <input
-              value={board.name}
-              onChange={(e) => updateBoard(board.id, { name: e.target.value })}
-              onBlur={() => {
-                const formatted = toTitleCase(board.name);
-                if (formatted) {
-                  updateBoard(board.id, { name: formatted });
-                  renameBoard(board.id, formatted);
-                } else {
-                  renameBoard(board.id, board.name);
-                }
-              }}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-              className="font-bold text-xl bg-transparent outline-none min-w-[150px]"
-            />
-          </div>
-          <div className="flex-1" />
-          <AvatarStack people={workspace?.members || []} />
-          <Button variant="outline" onClick={handleExportCsv} title="Export board to CSV">
-            <Download size={15} />
-            Export
-          </Button>
-          <Button variant="outline" onClick={() => setInviteOpen(true)}>
-            <UserPlus size={15} />
-            Invite
-          </Button>
-          <Button variant="outline" onClick={() => setAutomation(true)}>
-            <Zap size={15} />
-            Automation
-          </Button>
-          {/* Premium Button / Badge next to Invite and Automation */}
-          {plan?.is_premium ? (
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent/15 border border-accent/30 text-xs font-semibold text-accent">
-              <Crown size={14} className="shrink-0" />
-              <span>
-                Premium - {plan.plan === "yearly" ? "Yearly" : "Monthly"}
-                {plan.expires_at ? `, expires ${new Date(plan.expires_at).toLocaleDateString()}` : ""}
-              </span>
-            </div>
-          ) : (
-            <Button
-              variant="outline"
-              onClick={() => openUpgradeModal()}
-              className="!border-accent/40 !bg-accent/10 !text-accent hover:!bg-accent/20"
-            >
-              <Crown size={15} />
-              Premium
-            </Button>
-          )}
-          <button className="p-2 rounded-lg hover:bg-nested">
-            <Filter size={18} />
-          </button>
-        </div>
-        <div className="px-5 md:px-7 py-2.5 border-b border-border bg-panel flex flex-col gap-2">
-          <div className="flex items-center gap-3">
-            <div className="flex-1 relative" data-tour="command-bar">
-              {aiPlanning ? (
-                <Loader2
-                  size={16}
-                  className="absolute left-3 top-2.5 text-accent animate-spin"
-                />
-              ) : (
-                <Sparkles
-                  size={16}
-                  className="absolute left-3 top-2.5 text-accent"
-                />
               )}
+
               <input
-                value={command}
-                onChange={(e) => setCommand(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !aiPlanning) {
-                    handleRunAiCommand();
+                value={board.name}
+                onChange={(e) => updateBoard(board.id, { name: e.target.value })}
+                onBlur={() => {
+                  const formatted = toTitleCase(board.name);
+                  if (formatted) {
+                    updateBoard(board.id, { name: formatted });
+                    renameBoard(board.id, formatted);
+                  } else {
+                    renameBoard(board.id, board.name);
                   }
                 }}
-                disabled={aiPlanning}
-                placeholder={
-                  aiPlanning
-                    ? "Pulse is planning board updates..."
-                    : "Ask Pulse to update this board..."
-                }
-                className="w-full h-9 pl-9 pr-28 bg-panelAlt border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-accent disabled:opacity-75 transition-colors"
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                aria-label="Board title"
+                className="min-h-[44px] px-2 rounded-[10px] text-[18px] sm:text-[22px] leading-[26px] sm:leading-[28px] font-semibold tracking-[-0.015em] text-textPrimary bg-transparent outline-none w-full min-w-0 sm:min-w-[140px] max-w-[200px] sm:max-w-[260px] focus:bg-panel focus:ring-2 focus:ring-accent/30 hig-transition"
               />
-              <div className="absolute right-1.5 top-1.5 flex items-center">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  className="!h-6 !px-2.5 !text-xs font-medium"
-                  onClick={() => handleRunAiCommand()}
-                  disabled={aiPlanning || !command.trim()}
-                >
-                  {aiPlanning ? (
-                    <span className="flex items-center gap-1">
-                      <Loader2 size={12} className="animate-spin" />
-                      Planning...
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1">
-                      <Sparkles size={12} />
-                      Ask Pulse
-                    </span>
-                  )}
-                </Button>
-              </div>
             </div>
-            <span className="text-xs text-textSecondary hidden lg:block whitespace-nowrap">
-              Press Enter to preview a change
-            </span>
+
+            <div className="hidden sm:block sm:flex-1" />
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="hidden xl:block mr-1">
+                <AvatarStack people={workspace?.members || []} />
+              </div>
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="!px-3.5 text-[13px] leading-[18px]"
+                onClick={() => openCalendarModal(board.id)}
+                title="Open board calendar"
+              >
+                <CalendarDays size={15} />
+                <span className="hidden sm:inline">Calendar</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="!px-3.5 text-[13px] leading-[18px]"
+                onClick={handleExportCsv}
+                title="Export board to CSV"
+              >
+                <Download size={15} />
+                <span className="hidden sm:inline">Export</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="!px-3.5 text-[13px] leading-[18px]"
+                onClick={() => setInviteOpen(true)}
+              >
+                <UserPlus size={15} />
+                <span className="hidden sm:inline">Invite</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="!px-3.5 text-[13px] leading-[18px]"
+                onClick={() => setAutomation(true)}
+              >
+                <Zap size={15} />
+                <span className="hidden sm:inline">Automation</span>
+              </Button>
+
+              {plan?.is_premium ? (
+                <div className="hidden md:flex min-h-[44px] items-center gap-1.5 px-3.5 rounded-full bg-accentTint text-[13px] leading-[18px] font-semibold text-accent">
+                  <Crown size={14} className="shrink-0" />
+                  <span>
+                    Pro · {plan.plan === "yearly" ? "Yearly" : "Monthly"}
+                    {plan.expires_at
+                      ? `, exp ${new Date(plan.expires_at).toLocaleDateString()}`
+                      : ""}
+                  </span>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="primary"
+                  className="!px-4 text-[13px] leading-[18px]"
+                  onClick={() => openUpgradeModal()}
+                >
+                  <Crown size={14} />
+                  <span>Premium</span>
+                </Button>
+              )}
+
+              <button
+                type="button"
+                aria-label="Filter cards"
+                className="w-11 h-11 rounded-full hover:bg-nested flex items-center justify-center text-textSecondary hover:text-textPrimary hig-transition cursor-pointer"
+              >
+                <Filter size={17} />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] text-textSecondary py-0.5 no-scrollbar">
-            <span className="shrink-0 font-medium text-textSecondary/70 mr-1 flex items-center gap-1">
-              <Sparkles size={11} className="text-accent" /> Try:
-            </span>
-            {[
-              "Add a QA list with 2 testing cards",
-              "Add 3 sprint starter tasks to the first list",
-              "Move completed cards to Done",
-              "Add a Code Review stage",
-            ].map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => {
-                  setCommand(suggestion);
-                  handleRunAiCommand(suggestion);
-                }}
-                disabled={aiPlanning}
-                className="shrink-0 bg-panelAlt hover:bg-nested border border-border/80 px-2.5 py-0.5 rounded-full text-textSecondary hover:text-textPrimary transition-colors disabled:opacity-50"
-              >
-                + {suggestion}
-              </button>
-            ))}
+          {/* Ask Pulse Command Bar */}
+          <div className="bg-panel rounded-[14px] border border-border px-3.5 py-2.5 shadow-soft flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 relative flex items-center" data-tour="command-bar">
+                {aiPlanning ? (
+                  <Loader2
+                    size={16}
+                    className="absolute left-3.5 text-accent animate-spin pointer-events-none"
+                  />
+                ) : (
+                  <Sparkles
+                    size={16}
+                    className="absolute left-3.5 text-accent pointer-events-none"
+                  />
+                )}
+                <input
+                  value={command}
+                  onChange={(e) => setCommand(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !aiPlanning) {
+                      handleRunAiCommand();
+                    }
+                  }}
+                  disabled={aiPlanning}
+                  placeholder={
+                    aiPlanning
+                      ? "Pulse is planning board updates..."
+                      : "Ask Pulse to update this board..."
+                  }
+                  className="w-full min-h-[44px] pl-10 pr-28 sm:pr-32 bg-panelAlt border border-border rounded-[10px] text-[14px] sm:text-[15px] leading-[20px] text-textPrimary placeholder:text-textSecondary outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:opacity-75 hig-transition"
+                />
+                <div className="absolute right-1">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="!min-h-[36px] !px-3.5 text-[13px] leading-[18px]"
+                    onClick={() => handleRunAiCommand()}
+                    disabled={aiPlanning || !command.trim()}
+                  >
+                    {aiPlanning ? (
+                      <span className="flex items-center gap-1.5">
+                        <Loader2 size={13} className="animate-spin" />
+                        Planning...
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1.5">
+                        <Sparkles size={13} />
+                        Ask Pulse
+                      </span>
+                    )}
+                  </Button>
+                </div>
+              </div>
+              <span className="text-[13px] leading-[18px] text-textSecondary hidden lg:block whitespace-nowrap">
+                Press Enter to preview
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto text-[12px] leading-[16px] text-textSecondary no-scrollbar">
+              <span className="shrink-0 font-medium text-textSecondary mr-1 flex items-center gap-1">
+                <Sparkles size={12} className="text-accent" /> Try:
+              </span>
+              {[
+                "Add a QA list with 2 testing cards",
+                "Add 3 sprint starter tasks to the first list",
+                "Move completed cards to Done",
+                "Add a Code Review stage",
+              ].map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => {
+                    setCommand(suggestion);
+                    handleRunAiCommand(suggestion);
+                  }}
+                  disabled={aiPlanning}
+                  className="shrink-0 min-h-[32px] bg-panelAlt hover:bg-accentTint border border-border px-3 py-1 rounded-full text-textPrimary hover:text-accent hig-transition disabled:opacity-50 cursor-pointer"
+                >
+                  + {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
+
+        {/* Main Board Canvas or Insight Subview */}
         {view !== "board" ? (
           !plan?.is_premium &&
           ["burndown", "dependencies"].includes(view) ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-panelAlt/30">
-              <div className="w-16 h-16 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center mb-4 text-accent shadow-sm">
-                <Lock size={30} />
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+              <div className="w-16 h-16 rounded-[14px] bg-accentTint border border-accent/25 flex items-center justify-center mb-4 text-accent">
+                <Lock size={28} />
               </div>
-              <h2 className="text-2xl font-bold mb-2 capitalize">
+              <h2 className="text-[22px] leading-[28px] font-semibold text-textPrimary mb-2 capitalize">
                 {view} View is Locked
               </h2>
-              <p className="text-sm text-textSecondary max-w-md mb-6 leading-relaxed">
-                Advanced visual insights like Burndown and Dependencies
-                are exclusive to Pulse Premium.
+              <p className="text-[15px] leading-[20px] text-textSecondary max-w-md mb-6">
+                Advanced visual insights like Burndown and Dependencies are
+                exclusive to Pulse Premium.
               </p>
               <Button
+                type="button"
                 onClick={() =>
                   openUpgradeModal(
                     `Unlock ${view.charAt(0).toUpperCase() + view.slice(1)} view with Pulse Premium`,
                   )
                 }
-                className="flex items-center gap-2"
               >
                 <Crown size={16} />
                 Upgrade to Premium
@@ -498,8 +608,8 @@ useAutoTour("board", { ready: !!board, after: "home" });
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
           >
-            <div className="flex-1 overflow-x-auto p-5 md:p-7">
-              <div className="flex gap-4 items-start min-w-max">
+            <div className="flex-1 overflow-x-auto snap-x snap-mandatory sm:snap-none px-3 py-3 sm:px-5 sm:py-4 md:px-6">
+              <div className="flex gap-3 sm:gap-4 items-start min-w-max h-full">
                 {board.lists.map((list) => (
                   <KanbanList
                     key={list.id}
@@ -509,7 +619,7 @@ useAutoTour("board", { ready: !!board, after: "home" });
                   />
                 ))}
                 {addingList ? (
-                  <div className="w-72 bg-panelAlt rounded-xl p-3">
+                  <div className="w-[calc(100vw-2rem)] max-w-[320px] sm:w-72 shrink-0 snap-center sm:snap-align-none bg-panelAlt border border-border rounded-[14px] p-3 shadow-soft">
                     <AiSuggestInput
                       autoFocus
                       type="list"
@@ -525,10 +635,12 @@ useAutoTour("board", { ready: !!board, after: "home" });
                         setAddingList(false);
                       }}
                       placeholder="List name (e.g. In Progress)"
-                      className="w-full h-9 bg-panel border border-border rounded-lg px-3 text-sm"
+                      className="w-full min-h-[44px] bg-panel border border-border rounded-[10px] px-3 text-[15px] leading-[20px]"
                     />
-                    <div className="flex gap-2 mt-2">
+                    <div className="flex gap-2 mt-2.5">
                       <Button
+                        type="button"
+                        className="flex-1"
                         onClick={() => {
                           if (listName) {
                             const formatted = toTitleCase(listName);
@@ -541,7 +653,8 @@ useAutoTour("board", { ready: !!board, after: "home" });
                         Add list
                       </Button>
                       <Button
-                        variant="ghost"
+                        type="button"
+                        variant="plain"
                         onClick={() => setAddingList(false)}
                       >
                         Cancel
@@ -550,11 +663,12 @@ useAutoTour("board", { ready: !!board, after: "home" });
                   </div>
                 ) : (
                   <button
+                    type="button"
                     data-tour="add-list"
                     onClick={() => setAddingList(true)}
-                    className="w-72 shrink-0 h-11 border border-dashed border-textSecondary/40 rounded-xl text-sm font-semibold text-textSecondary hover:bg-panel hover:border-textSecondary flex items-center justify-center gap-2"
+                    className="w-[calc(100vw-2rem)] max-w-[320px] sm:w-72 shrink-0 snap-center sm:snap-align-none min-h-[48px] bg-panel border border-dashed border-border hover:border-accent rounded-[14px] text-[15px] leading-[20px] font-semibold text-textSecondary hover:text-accent hig-transition flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <Plus size={16} />
+                    <Plus size={17} />
                     Add another list
                   </button>
                 )}
@@ -568,6 +682,7 @@ useAutoTour("board", { ready: !!board, after: "home" });
           </DndContext>
         )}
       </main>
+
       {selected && (
         <CardModal
           board={board}
@@ -575,12 +690,14 @@ useAutoTour("board", { ready: !!board, after: "home" });
           onClose={() => setSelected(null)}
         />
       )}
+
       {automation && (
         <AutomationPanel
           onClose={() => setAutomation(false)}
           data-tour="automation"
         />
       )}
+
       {inviteOpen && (
         <Modal
           title={`Invite to "${board.name}"`}
@@ -592,8 +709,8 @@ useAutoTour("board", { ready: !!board, after: "home" });
             setInviteSent(false);
           }}
         >
-          <div className="p-5">
-            <p className="text-sm text-textSecondary mb-3">
+          <div className="p-5 space-y-4">
+            <p className="text-[15px] leading-[20px] text-textSecondary">
               Search by the email they used to sign up. They'll get access to
               just this board.
             </p>
@@ -604,47 +721,58 @@ useAutoTour("board", { ready: !!board, after: "home" });
                 onChange={(e) => setSearchEmail(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                 placeholder="teammate@company.com"
-                className="flex-1 h-10 px-3 bg-panelAlt border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-accent"
+                className="flex-1 min-h-[44px] px-3.5 bg-panel border border-border rounded-[10px] text-[15px] leading-[20px] text-textPrimary placeholder:text-textSecondary outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
               />
-              <Button onClick={handleSearch} disabled={searching}>
+              <Button
+                type="button"
+                onClick={handleSearch}
+                disabled={searching}
+              >
                 {searching ? "..." : "Search"}
               </Button>
             </div>
             {searchError && (
-              <p className="text-xs text-danger mt-3">{searchError}</p>
+              <p className="text-[13px] leading-[18px] text-danger font-medium">
+                {searchError}
+              </p>
             )}
             {searchResult && (
-              <div className="mt-4 flex items-center justify-between bg-panelAlt rounded-lg p-3">
-                <div className="flex items-center gap-3">
+              <div className="flex items-center justify-between gap-3 bg-panel border border-border rounded-[14px] p-3.5">
+                <div className="flex items-center gap-3 min-w-0">
                   <Avatar user={searchResult} />
-                  <div>
-                    <div className="text-sm font-semibold">
+                  <div className="min-w-0">
+                    <div className="text-[15px] leading-[20px] font-semibold text-textPrimary truncate">
                       {searchResult.name}
                     </div>
-                    <div className="text-xs text-textSecondary">
+                    <div className="text-[13px] leading-[18px] text-textSecondary truncate">
                       {searchResult.email}
                     </div>
                   </div>
                 </div>
-                <Button onClick={handleInviteToBoard}>
-                  <UserPlus size={14} />
+                <Button type="button" onClick={handleInviteToBoard}>
+                  <UserPlus size={15} />
                   Invite
                 </Button>
               </div>
             )}
             {inviteSent && (
-              <p className="text-xs text-success mt-3">
+              <p className="text-[13px] leading-[18px] text-success font-medium">
                 Invite sent! They'll see it in their notifications.
               </p>
             )}
-            <div className="flex justify-end gap-2 mt-5">
-              <Button variant="outline" onClick={() => setInviteOpen(false)}>
+            <div className="flex justify-end pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setInviteOpen(false)}
+              >
                 Close
               </Button>
             </div>
           </div>
         </Modal>
       )}
+
       {aiModalOpen && aiPlan && (
         <BoardAiPreviewModal
           open={aiModalOpen}
@@ -656,6 +784,7 @@ useAutoTour("board", { ready: !!board, after: "home" });
           applying={aiApplying}
         />
       )}
+
       {toast && <Toast text={toast} onClose={() => setToast("")} />}
     </AppLayout>
   );

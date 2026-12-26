@@ -15,7 +15,7 @@ export default function SipperLogo({ size = 20, className = "" }) {
         fill="url(#sipper_bg)"
       />
       {/* Modified 4-pill pinwheel hash for Sipper identity */}
-      <rect x="10" y="7" width="3.5" height="9" rx="1.75" fill="#36C5F0" />
+      <rect x="10" y="7" width="3.5" height="9" rx="1.75" fill="#E4E4E7" />
       <rect x="18.5" y="13" width="3.5" height="9" rx="1.75" fill="#2EB67D" />
       <rect x="7" y="13.5" width="9" height="3.5" rx="1.75" fill="#E01E5A" />
       <rect x="16" y="9" width="9" height="3.5" rx="1.75" fill="#F5CB5C" />

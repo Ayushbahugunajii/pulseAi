@@ -23,16 +23,10 @@ export const CardModel = {
     const titleCasedTitle = toTitleCase(title);
     await pool.query(
       "INSERT INTO cards (id, list_id, title, description, position, created_by) VALUES (?, ?, ?, ?, ?, ?)",
-      [id, listId, titleCasedTitle, description || "", position, createdBy],
+      [id, listId, titleCasedTitle, description || "", position, createdBy || null],
     );
-    return {
-      id,
-      list_id: listId,
-      title: titleCasedTitle,
-      description: description || "",
-      position,
-      due_date: null,
-    };
+    const [rows] = await pool.query("SELECT * FROM cards WHERE id = ?", [id]);
+    return rows[0];
   },
 
   async updateDetails(cardId, { title, description, dueDate }) {

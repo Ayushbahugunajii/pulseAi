@@ -13,6 +13,8 @@ import {
   ChevronDown,
   Lock,
   TrendingUp,
+  Folder,
+  FolderOpen,
 } from "lucide-react";
 import { cx } from "@/lib/utils";
 import Logo from "@/components/ui/Logo";
@@ -21,7 +23,9 @@ import { usePulseStore } from "@/store/usePulseStore";
 
 export default function Sidebar({ boardId, onClose }) {
   const location = useLocation();
-  const { boards, fetchBoards, user, plan, openUpgradeModal, slackUnreadTotal } = usePulseStore();
+  const { boards, fetchBoards, user, plan, openUpgradeModal, slackUnreadTotal } =
+    usePulseStore();
+  const [analyticsFolderOpen, setAnalyticsFolderOpen] = useState(false);
   const [expandedView, setExpandedView] = useState(null);
 
   useEffect(() => {
@@ -31,223 +35,305 @@ export default function Sidebar({ boardId, onClose }) {
   }, [user, boards.length, fetchBoards]);
 
   const links = [
-    { to: "/", label: "Overview", icon: LayoutDashboard },
-    { to: "/", label: "My work", icon: CheckSquare },
-    { to: "/settings/members", label: "Members", icon: Users },
+    { to: "/", label: "Overview", icon: LayoutDashboard, matchExact: true },
+    { to: "/", label: "My work", icon: CheckSquare, matchExact: false },
+    { to: "/settings/members", label: "Members", icon: Users, matchExact: true },
   ];
 
   const workspaceViews = [
     { key: "workload", label: "Workload", icon: BarChart3, isFree: true },
-    { key: "analytics", label: "Analytics", icon: TrendingUp, isFree: true },
     { key: "timeline", label: "Timeline", icon: CalendarDays, isFree: true },
     { key: "dependencies", label: "Dependencies", icon: GitBranch, isFree: false },
     { key: "burndown", label: "Burndown", icon: BarChart3, isFree: false },
+    { key: "analytics", label: "Analytics", icon: TrendingUp, isFree: true },
   ];
 
   const isViewLocked = (isFree) => !isFree && !plan?.is_premium;
 
   return (
-    <aside className="w-60 h-full bg-panel border-r border-border flex flex-col shrink-0 overflow-y-auto">
-      <div className="h-16 px-4 flex items-center justify-between border-b border-border lg:hidden">
+    <aside className="liquid-glass w-64 h-full lg:rounded-[14px] flex flex-col shrink-0 overflow-y-auto text-textPrimary">
+      <div className="min-h-[56px] px-3 flex items-center justify-between border-b border-border lg:hidden">
         <Logo />
-        <button onClick={onClose}>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close navigation sidebar"
+          className="w-11 h-11 rounded-full flex items-center justify-center text-textSecondary hover:text-textPrimary hover:bg-nested hig-transition cursor-pointer"
+        >
           <X size={18} />
         </button>
       </div>
-      <div className="p-3">
-        <div className="text-[10px] text-textSecondary uppercase font-bold tracking-widest px-3 mb-2">
+
+      <div className="p-3 space-y-1">
+        <div className="text-[12px] leading-[16px] text-textSecondary uppercase font-semibold tracking-wider px-3 py-1">
           Workspace
         </div>
-        {links.map(({ to, label, icon: Icon }) => (
-          <Link
-            key={label}
-            to={to}
-            className={cx(
-              "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium mb-1",
-              location.pathname === to && !boardId
-                ? "bg-accent/30 border-l-2 border-accent"
-                : "hover:bg-nested",
-            )}
-          >
-            <Icon size={17} />
-            {label}
-          </Link>
-        ))}
+        {links.map(({ to, label, icon: Icon, matchExact }) => {
+          const isActive =
+            matchExact && location.pathname === to && !boardId;
+          return (
+            <Link
+              key={label}
+              to={to}
+              onClick={onClose}
+              className={cx(
+                "min-h-[44px] flex items-center gap-3 px-3 rounded-[10px] text-[15px] leading-[20px] font-medium hig-transition",
+                isActive
+                  ? "bg-accentTint text-accent font-semibold"
+                  : "text-textPrimary hover:bg-nested",
+              )}
+            >
+              <Icon
+                size={18}
+                className={isActive ? "text-accent" : "text-textSecondary"}
+              />
+              {label}
+            </Link>
+          );
+        })}
 
         {!boardId && (
-          <div className="mt-1 flex flex-col gap-1">
-            {workspaceViews.map(({ key, label, icon: Icon, isFree }) => {
-              const isExpanded = expandedView === key;
-              const locked = isViewLocked(isFree);
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setAnalyticsFolderOpen((prev) => !prev)}
+              aria-expanded={analyticsFolderOpen}
+              className={cx(
+                "w-full min-h-[44px] flex items-center justify-between px-3 rounded-[10px] text-[15px] leading-[20px] font-medium hig-transition text-left cursor-pointer",
+                analyticsFolderOpen
+                  ? "bg-nested text-textPrimary font-semibold"
+                  : "hover:bg-nested text-textPrimary",
+              )}
+            >
+              <div className="flex items-center gap-3">
+                {analyticsFolderOpen ? (
+                  <FolderOpen size={18} className="text-textPrimary" />
+                ) : (
+                  <Folder size={18} className="text-textSecondary" />
+                )}
+                <span>Analytics</span>
+              </div>
+              <ChevronDown
+                size={16}
+                className={cx(
+                  "text-textSecondary hig-transition",
+                  analyticsFolderOpen ? "rotate-180" : "",
+                )}
+              />
+            </button>
 
-              return (
-                <div key={key}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (locked) {
-                        openUpgradeModal(`Unlock ${label} view with Pulse Premium`);
-                        return;
-                      }
-                      setExpandedView(isExpanded ? null : key);
-                    }}
-                    className={cx(
-                      "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left",
-                      isExpanded
-                        ? "bg-nested text-textPrimary"
-                        : "hover:bg-nested text-textPrimary",
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Icon size={17} />
-                      <span>{label}</span>
-                    </div>
-                    {locked ? (
-                      <span className="flex items-center gap-1 text-[10px] font-semibold text-textSecondary/80 bg-nested px-1.5 py-0.5 rounded border border-border/80">
-                        <Lock size={11} className="text-accent" />
-                        PRO
-                      </span>
-                    ) : (
-                      <ChevronDown
-                        size={15}
+            {analyticsFolderOpen && (
+              <div className="ml-3 pl-3 mt-1 border-l border-border flex flex-col gap-1 py-0.5">
+                {workspaceViews.map(({ key, label, icon: Icon, isFree }) => {
+                  const isExpanded = expandedView === key;
+                  const locked = isViewLocked(isFree);
+
+                  return (
+                    <div key={key}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (locked) {
+                            openUpgradeModal(
+                              `Unlock ${label} view with Pulse Premium`,
+                            );
+                            return;
+                          }
+                          setExpandedView(isExpanded ? null : key);
+                        }}
                         className={cx(
-                          "text-textSecondary transition-transform duration-200",
-                          isExpanded ? "rotate-180" : "",
+                          "w-full min-h-[42px] flex items-center justify-between px-2.5 rounded-[10px] text-[14px] leading-[20px] font-medium hig-transition text-left cursor-pointer",
+                          isExpanded
+                            ? "bg-nested text-textPrimary font-semibold"
+                            : "hover:bg-nested text-textPrimary",
                         )}
-                      />
-                    )}
-                  </button>
-                  {isExpanded && !locked && (
-                    <div className="ml-3 pl-3 my-1 border-l border-border/80 flex flex-col gap-1.5 py-1">
-                      {boards.length === 0 ? (
-                        <div className="px-2 py-1.5 text-xs text-textSecondary italic">
-                          No boards found
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Icon size={16} className="text-textSecondary" />
+                          <span>{label}</span>
                         </div>
-                      ) : (
-                        boards.map((b) => {
-                          const total = b.lists?.length
-                            ? b.lists.reduce(
-                                (acc, l) => acc + (l.cards?.length || 0),
-                                0,
-                              )
-                            : Number(b.card_count ?? 0);
-                          const completed = b.lists?.length
-                            ? b.lists.reduce(
-                                (acc, l) =>
-                                  acc +
-                                  (l.cards?.filter((c) => c.is_completed)
-                                    ?.length || 0),
-                                0,
-                              )
-                            : Number(
-                                b.completed_card_count ??
-                                  b.completed_cards ??
-                                  0,
-                              );
-                          const pct =
-                            total > 0
-                              ? Math.min(
-                                  100,
-                                  Math.round((completed / total) * 100),
-                                )
-                              : 0;
+                        {locked ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] leading-[16px] font-semibold text-accent bg-accentTint px-2 py-0.5 rounded-full">
+                            <Lock size={11} />
+                            Pro
+                          </span>
+                        ) : (
+                          <ChevronDown
+                            size={15}
+                            className={cx(
+                              "text-textSecondary hig-transition",
+                              isExpanded ? "rotate-180" : "",
+                            )}
+                          />
+                        )}
+                      </button>
+                      {isExpanded && !locked && (
+                        <div className="ml-2.5 pl-2.5 my-1 border-l border-border flex flex-col gap-1.5 py-1">
+                          {boards.length === 0 ? (
+                            <div className="px-2 py-2 text-[13px] leading-[18px] text-textSecondary">
+                              No boards found
+                            </div>
+                          ) : (
+                            boards.map((b) => {
+                              const total = b.lists?.length
+                                ? b.lists.reduce(
+                                    (acc, l) => acc + (l.cards?.length || 0),
+                                    0,
+                                  )
+                                : Number(b.card_count ?? 0);
+                              const completed = b.lists?.length
+                                ? b.lists.reduce(
+                                    (acc, l) =>
+                                      acc +
+                                      (l.cards?.filter((c) => c.is_completed)
+                                        ?.length || 0),
+                                    0,
+                                  )
+                                : Number(
+                                    b.completed_card_count ??
+                                      b.completed_cards ??
+                                      0,
+                                  );
+                              const pct =
+                                total > 0
+                                  ? Math.min(
+                                      100,
+                                      Math.round((completed / total) * 100),
+                                    )
+                                  : 0;
 
-                          return (
-                            <Link
-                              key={b.id}
-                              to={`/board/${b.id}?view=${key}`}
-                              onClick={onClose}
-                              className="group block px-2.5 py-1.5 rounded-lg hover:bg-nested transition-colors"
-                            >
-                              <div className="flex items-center justify-between gap-2 mb-1">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span
-                                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                                    style={{
-                                      backgroundColor: b.color || "#F5CB5C",
-                                    }}
-                                  />
-                                  <span className="text-xs font-medium text-textPrimary truncate group-hover:text-accent">
-                                    {b.name}
-                                  </span>
-                                </div>
-                                <span className="text-[10px] text-textSecondary font-mono shrink-0">
-                                  {completed}/{total}
-                                </span>
-                              </div>
-                              <div className="w-full h-1.5 bg-nested rounded-full overflow-hidden">
-                                <div
-                                  className="h-full rounded-full transition-all duration-300"
-                                  style={{
-                                    width: `${pct}%`,
-                                    backgroundColor: b.color || "#F5CB5C",
-                                  }}
-                                />
-                              </div>
-                            </Link>
-                          );
-                        })
+                              return (
+                                <Link
+                                  key={b.id}
+                                  to={`/board/${b.id}?view=${key}`}
+                                  onClick={onClose}
+                                  className="group block min-h-[44px] px-2.5 py-2 rounded-[10px] bg-panel hover:bg-panelAlt border border-border hig-transition"
+                                >
+                                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span
+                                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                                        style={{
+                                          backgroundColor:
+                                            b.color || "var(--pulse-accent)",
+                                        }}
+                                      />
+                                      <span className="text-[13px] leading-[18px] font-medium text-textPrimary truncate group-hover:text-accent hig-transition">
+                                        {b.name}
+                                      </span>
+                                    </div>
+                                    <span className="text-[12px] leading-[16px] text-textSecondary font-mono shrink-0">
+                                      {completed}/{total}
+                                    </span>
+                                  </div>
+                                  <div className="w-full h-1.5 bg-nested rounded-full overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full hig-transition"
+                                      style={{
+                                        width: `${pct}%`,
+                                        backgroundColor:
+                                          b.color || "var(--pulse-accent)",
+                                      }}
+                                    />
+                                  </div>
+                                </Link>
+                              );
+                            })
+                          )}
+                        </div>
                       )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
 
       {boardId && (
-        <div className="p-3 border-t border-border">
-          <div className="text-[10px] text-textSecondary uppercase font-bold tracking-widest px-3 mb-2">
+        <div className="p-3 border-t border-border space-y-1">
+          <div className="text-[12px] leading-[16px] text-textSecondary uppercase font-semibold tracking-wider px-3 py-1">
             Current board
           </div>
           <Link
             to={`/board/${boardId}`}
+            onClick={onClose}
             className={cx(
-              "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold",
+              "min-h-[44px] flex items-center gap-3 px-3 rounded-[10px] text-[15px] leading-[20px] hig-transition",
               !location.search.includes("view=")
-                ? "bg-accent/30 border-l-2 border-accent"
-                : "hover:bg-nested",
+                ? "bg-accentTint text-accent font-semibold"
+                : "text-textPrimary hover:bg-nested font-medium",
             )}
           >
-            <FolderKanban size={17} />
+            <FolderKanban
+              size={18}
+              className={
+                !location.search.includes("view=")
+                  ? "text-accent"
+                  : "text-textSecondary"
+              }
+            />
             Board
           </Link>
           <Link
             to={`/board/${boardId}?view=workload`}
+            onClick={onClose}
             className={cx(
-              "flex items-center gap-3 px-3 py-2 rounded-lg text-sm",
+              "min-h-[44px] flex items-center gap-3 px-3 rounded-[10px] text-[15px] leading-[20px] hig-transition",
               location.search.includes("view=workload")
-                ? "bg-accent/20 font-semibold"
-                : "hover:bg-nested",
+                ? "bg-accentTint text-accent font-semibold"
+                : "text-textPrimary hover:bg-nested font-medium",
             )}
           >
-            <BarChart3 size={16} />
+            <BarChart3
+              size={18}
+              className={
+                location.search.includes("view=workload")
+                  ? "text-accent"
+                  : "text-textSecondary"
+              }
+            />
             Workload
           </Link>
           <Link
             to={`/board/${boardId}?view=analytics`}
+            onClick={onClose}
             className={cx(
-              "flex items-center gap-3 px-3 py-2 rounded-lg text-sm",
+              "min-h-[44px] flex items-center gap-3 px-3 rounded-[10px] text-[15px] leading-[20px] hig-transition",
               location.search.includes("view=analytics")
-                ? "bg-accent/20 font-semibold"
-                : "hover:bg-nested",
+                ? "bg-accentTint text-accent font-semibold"
+                : "text-textPrimary hover:bg-nested font-medium",
             )}
           >
-            <TrendingUp size={16} />
+            <TrendingUp
+              size={18}
+              className={
+                location.search.includes("view=analytics")
+                  ? "text-accent"
+                  : "text-textSecondary"
+              }
+            />
             Analytics
           </Link>
           <Link
             to={`/board/${boardId}?view=timeline`}
+            onClick={onClose}
             className={cx(
-              "flex items-center gap-3 px-3 py-2 rounded-lg text-sm",
+              "min-h-[44px] flex items-center gap-3 px-3 rounded-[10px] text-[15px] leading-[20px] hig-transition",
               location.search.includes("view=timeline")
-                ? "bg-accent/20 font-semibold"
-                : "hover:bg-nested",
+                ? "bg-accentTint text-accent font-semibold"
+                : "text-textPrimary hover:bg-nested font-medium",
             )}
           >
-            <CalendarDays size={16} />
+            <CalendarDays
+              size={18}
+              className={
+                location.search.includes("view=timeline")
+                  ? "text-accent"
+                  : "text-textSecondary"
+              }
+            />
             Timeline
           </Link>
           <Link
@@ -256,20 +342,31 @@ export default function Sidebar({ boardId, onClose }) {
               if (!plan?.is_premium) {
                 e.preventDefault();
                 openUpgradeModal("Unlock Dependencies view with Pulse Premium");
+              } else {
+                onClose?.();
               }
             }}
             className={cx(
-              "flex items-center justify-between px-3 py-2 rounded-lg text-sm",
+              "min-h-[44px] flex items-center justify-between px-3 rounded-[10px] text-[15px] leading-[20px] hig-transition",
               location.search.includes("view=dependencies")
-                ? "bg-accent/20 font-semibold"
-                : "hover:bg-nested",
+                ? "bg-accentTint text-accent font-semibold"
+                : "text-textPrimary hover:bg-nested font-medium",
             )}
           >
             <div className="flex items-center gap-3">
-              <GitBranch size={16} />
+              <GitBranch
+                size={18}
+                className={
+                  location.search.includes("view=dependencies")
+                    ? "text-accent"
+                    : "text-textSecondary"
+                }
+              />
               Dependencies
             </div>
-            {!plan?.is_premium && <Lock size={12} className="text-textSecondary/70" />}
+            {!plan?.is_premium && (
+              <Lock size={14} className="text-textSecondary shrink-0" />
+            )}
           </Link>
           <Link
             to={`/board/${boardId}?view=burndown`}
@@ -277,31 +374,43 @@ export default function Sidebar({ boardId, onClose }) {
               if (!plan?.is_premium) {
                 e.preventDefault();
                 openUpgradeModal("Unlock Burndown view with Pulse Premium");
+              } else {
+                onClose?.();
               }
             }}
             className={cx(
-              "flex items-center justify-between px-3 py-2 rounded-lg text-sm",
+              "min-h-[44px] flex items-center justify-between px-3 rounded-[10px] text-[15px] leading-[20px] hig-transition",
               location.search.includes("view=burndown")
-                ? "bg-accent/20 font-semibold"
-                : "hover:bg-nested",
+                ? "bg-accentTint text-accent font-semibold"
+                : "text-textPrimary hover:bg-nested font-medium",
             )}
           >
             <div className="flex items-center gap-3">
-              <BarChart3 size={16} />
+              <BarChart3
+                size={18}
+                className={
+                  location.search.includes("view=burndown")
+                    ? "text-accent"
+                    : "text-textSecondary"
+                }
+              />
               Burndown
             </div>
-            {!plan?.is_premium && <Lock size={12} className="text-textSecondary/70" />}
+            {!plan?.is_premium && (
+              <Lock size={14} className="text-textSecondary shrink-0" />
+            )}
           </Link>
         </div>
       )}
-      <div className="mt-auto p-3 border-t border-border">
+
+      <div className="mt-auto p-3 border-t border-border space-y-1">
         <Link
           to="/sipper"
           onClick={onClose}
           className={cx(
-            "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors group mb-1",
+            "w-full min-h-[44px] flex items-center justify-between px-3 rounded-[10px] text-[15px] leading-[20px] font-medium hig-transition",
             location.pathname === "/sipper"
-              ? "bg-accent/30 border-l-2 border-accent font-semibold text-textPrimary"
+              ? "bg-accentTint text-accent font-semibold"
               : "hover:bg-nested text-textPrimary",
           )}
           title="Open Sipper (Team Chat)"
@@ -311,7 +420,7 @@ export default function Sidebar({ boardId, onClose }) {
             <span>Sipper</span>
           </span>
           {slackUnreadTotal > 0 && (
-            <span className="bg-accent text-accentForeground text-[11px] font-bold px-1.5 py-0.5 rounded-full shadow-xs">
+            <span className="bg-accent text-accentFg text-[12px] leading-[16px] font-semibold px-2 py-0.5 rounded-full">
               {slackUnreadTotal}
             </span>
           )}
@@ -320,18 +429,26 @@ export default function Sidebar({ boardId, onClose }) {
           to="/settings"
           onClick={onClose}
           className={cx(
-            "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm",
+            "min-h-[44px] flex items-center gap-3 px-3 rounded-[10px] text-[15px] leading-[20px] hig-transition",
             location.pathname.startsWith("/settings") &&
               location.pathname !== "/settings/members"
-              ? "bg-accent/30 border-l-2 border-accent font-semibold"
-              : "hover:bg-nested",
+              ? "bg-accentTint text-accent font-semibold"
+              : "text-textPrimary hover:bg-nested font-medium",
           )}
         >
-          <SettingsIcon size={17} />
+          <SettingsIcon
+            size={18}
+            className={
+              location.pathname.startsWith("/settings") &&
+              location.pathname !== "/settings/members"
+                ? "text-accent"
+                : "text-textSecondary"
+            }
+          />
           Settings
         </Link>
-        <div className="px-3 pt-4 text-xs text-textSecondary">
-          Pulse v1.0 · Built for momentum
+        <div className="px-3 pt-2 text-[12px] leading-[16px] text-textSecondary">
+          Pulse · Momentum Workspace
         </div>
       </div>
     </aside>

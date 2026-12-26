@@ -247,17 +247,19 @@ function TourRun({ steps, onFinish }) {
           ref={tipRef}
           role="dialog"
           aria-live="polite"
-          className="fixed bg-panel border border-border rounded-2xl shadow-large p-5 transition-[top,left] duration-300 ease-out"
+          className="fixed liquid-glass rounded-[20px] p-5 transition-[top,left] duration-300 ease-out text-textPrimary"
           style={{ top: pos.top, left: pos.left, width: tipW }}
         >
           <div key={index} className="animate-fade-in">
             {Icon && (
-              <span className="w-9 h-9 rounded-lg bg-accent/40 flex items-center justify-center mb-3">
+              <span className="w-10 h-10 rounded-[10px] bg-accentTint text-textPrimary flex items-center justify-center mb-3">
                 <Icon size={18} />
               </span>
             )}
-            <h3 className="font-bold text-base">{step.title}</h3>
-            <p className="text-sm text-textSecondary mt-1.5 leading-relaxed">
+            <h3 className="text-[17px] leading-[22px] font-semibold">
+              {step.title}
+            </h3>
+            <p className="text-[15px] leading-[20px] text-textSecondary mt-1.5">
               {step.body}
             </p>
           </div>
@@ -267,25 +269,26 @@ function TourRun({ steps, onFinish }) {
               <span
                 key={i}
                 className={cx(
-                  "h-1.5 rounded-full transition-all duration-300",
-                  i === index ? "w-5 bg-accent" : "w-1.5 bg-nested",
+                  "h-1.5 rounded-full hig-transition",
+                  i === index ? "w-5 bg-btnBg dark:bg-white" : "w-1.5 bg-nested",
                 )}
               />
             ))}
           </div>
 
-          <div className="flex items-center gap-2 mt-4">
+          <div className="flex items-center gap-2 mt-5">
             {!isLast && (
               <button
+                type="button"
                 onClick={finish}
-                className="text-xs text-textSecondary hover:text-textPrimary transition-colors"
+                className="min-h-[44px] px-2 text-[13px] leading-[18px] font-medium text-textSecondary hover:text-textPrimary hig-transition cursor-pointer"
               >
                 Skip tour
               </button>
             )}
             <div className="ml-auto flex items-center gap-2">
               {index > 0 && (
-                <Button variant="outline" onClick={() => go(-1)}>
+                <Button variant="primary" onClick={() => go(-1)}>
                   <ArrowLeft size={14} />
                   Back
                 </Button>

@@ -4,7 +4,9 @@ let socket = null;
 
 export function getSocket() {
   if (!socket) {
-    socket = io("http://localhost:5000", {
+    const target = import.meta.env.VITE_BACKEND_URL || window.location.origin;
+    socket = io(target, {
+      withCredentials: true,
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: 10,

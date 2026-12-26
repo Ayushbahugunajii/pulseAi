@@ -1,4 +1,4 @@
-const BASE_URL = "http://localhost:5000/api";
+const BASE_URL = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
 const TOKEN_KEY = "pulse_token";
 
 export const tokenStorage = {
@@ -12,16 +12,28 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   const token = tokenStorage.get();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-  });
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(
+      "Cannot reach the backend server (port 5000). Please make sure the backend server is running."
+    );
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
+    const fallbackMsg =
+      res.status >= 502 || (res.status === 500 && !data.error)
+        ? "Backend server is unreachable or returned an empty error. Check that the backend server (port 5000) is running."
+        : `Request failed (${res.status})`;
+    const err = new Error(data.error || fallbackMsg);
     err.status = res.status;
     err.code = data.code;
     err.feature = data.feature;
@@ -37,7 +49,7 @@ export const api = {
   signup: (name, email, password, dob) =>
     request("/auth/signup", {
       method: "POST",
-      body: { name, email, password, dob },
+      body: dob ? { name, email, password, dob } : { name, email, password },
       auth: false,
     }),
   login: (email, password) =>
@@ -199,6 +211,7 @@ export const api = {
 
     const res = await fetch(`${BASE_URL}/boards/${boardId}/export.csv`, {
       headers,
+      credentials: "include",
     });
 
     if (!res.ok) {
@@ -267,6 +280,7 @@ export const api = {
       method: "POST",
       headers,
       body: formData,
+      credentials: "include",
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Failed to send message");
@@ -290,4 +304,16 @@ export const api = {
     request("/slack/convert-to-task", { method: "POST", body }),
   shareSlackTask: (body) =>
     request("/slack/share-task", { method: "POST", body }),
+
+  // --- Calendar Tasks ---
+  getCalendarTasks: (boardId, params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/calendar/board/${boardId}${qs ? `?${qs}` : ""}`);
+  },
+  createCalendarTask: (payload) =>
+    request("/calendar", { method: "POST", body: payload }),
+  updateCalendarTask: (taskId, payload) =>
+    request(`/calendar/${taskId}`, { method: "PATCH", body: payload }),
+  deleteCalendarTask: (taskId) =>
+    request(`/calendar/${taskId}`, { method: "DELETE" }),
 };

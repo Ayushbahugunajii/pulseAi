@@ -1,14 +1,33 @@
-export default function Field({ label, value, onChange, type = 'text', placeholder }) {
+import { cx } from "@/lib/utils";
+
+export default function Field({
+  label,
+  value,
+  onChange,
+  type = "text",
+  placeholder,
+  required = true,
+  className = "",
+  ...props
+}) {
   return (
     <label className="block">
-      <span className="block text-xs font-semibold text-textSecondary mb-1.5">{label}</span>
+      {label && (
+        <span className="block text-[13px] leading-[18px] font-medium text-textPrimary mb-1.5">
+          {label}
+        </span>
+      )}
       <input
-        required
+        required={required}
         value={value}
         type={type}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full h-10 px-3 rounded-lg border border-border bg-panelAlt outline-none focus:ring-2 focus:ring-accent text-sm"
+        className={cx(
+          "w-full min-h-[44px] px-3.5 rounded-[10px] border border-border bg-panel text-[15px] leading-[20px] text-textPrimary placeholder:text-textSecondary outline-none hig-transition focus:border-accent focus:ring-2 focus:ring-accent/30",
+          className,
+        )}
+        {...props}
       />
     </label>
   );

@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import {
   PanelLeft,
-  ChevronDown,
+  ChevronRight,
   Search,
   Bell,
   Check,
@@ -26,6 +26,7 @@ import { Avatar } from "@/components/ui/Avatar";
 export default function Topbar({ onSidebar, boardName }) {
   const [open, setOpen] = useState(null); // "notes" | "user" | "mobileOverflow" | null
   const [handled, setHandled] = useState([]);
+  const navControlsRef = useRef(null);
   const location = useLocation();
   const {
     user,
@@ -48,6 +49,27 @@ export default function Topbar({ onSidebar, boardName }) {
       fetchNotifications();
     }
   }, [user, fetchNotifications]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handlePointerDown = (e) => {
+      if (
+        navControlsRef.current &&
+        !navControlsRef.current.contains(e.target)
+      ) {
+        setOpen(null);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(null);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
 
   const handleAccept = async (n) => {
     if (n.type === "channel_invite") {
@@ -85,20 +107,21 @@ export default function Topbar({ onSidebar, boardName }) {
   };
 
   return (
-    <header className="h-16 bg-panel border-b border-border flex items-center justify-between px-3 sm:px-4 gap-2 sm:gap-3 shrink-0 min-w-0 relative z-20">
-      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+    <header className="liquid-glass rounded-[14px] h-14 px-2 sm:px-3 flex items-center justify-between gap-2 shrink-0 min-w-0 relative z-40">
+      <div className="flex items-center gap-1 sm:gap-2 min-w-0">
         <button
-          className="lg:hidden p-2 hover:bg-nested rounded-lg shrink-0"
+          type="button"
+          className="lg:hidden w-11 h-11 rounded-[10px] hover:bg-nested flex items-center justify-center text-textPrimary hig-transition cursor-pointer shrink-0"
           onClick={onSidebar}
           aria-label="Open navigation sidebar"
         >
-          <PanelLeft size={18} />
+          <PanelLeft size={19} />
         </button>
         <Logo />
-        <div className="hidden md:flex items-center text-sm text-textSecondary gap-2 ml-2 min-w-0">
+        <div className="hidden md:flex items-center text-[13px] leading-[18px] text-textSecondary gap-1.5 ml-1 min-w-0">
           <span>Workspace</span>
-          <ChevronDown size={14} className="shrink-0" />
-          <span className="text-textPrimary font-semibold truncate max-w-[140px]">
+          <ChevronRight size={14} className="shrink-0 opacity-60" />
+          <span className="text-textPrimary font-semibold truncate max-w-[160px]">
             {boardName || "Overview"}
           </span>
         </div>
@@ -107,32 +130,37 @@ export default function Topbar({ onSidebar, boardName }) {
       {/* Desktop Search Bar */}
       <div className="hidden md:block flex-1 max-w-md mx-auto relative min-w-0">
         <Search
-          className="absolute left-3 top-2.5 text-textSecondary"
-          size={17}
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-textSecondary pointer-events-none"
+          size={16}
         />
         <input
-          className="w-full h-9 bg-nested/60 border border-border rounded-lg pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-accent"
+          type="search"
+          aria-label="Search boards, cards, and people"
+          className="w-full min-h-[40px] bg-panel/80 border border-border rounded-full pl-10 pr-4 text-[14px] leading-[20px] text-textPrimary placeholder:text-textSecondary outline-none hig-transition focus:border-accent focus:ring-2 focus:ring-accent/30"
           placeholder="Search boards, cards, and people"
         />
       </div>
 
       {/* Right Navigation Controls */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div
+        ref={navControlsRef}
+        className="flex items-center gap-1 sm:gap-1.5 shrink-0"
+      >
         {/* Sipper Navigation Button */}
         <Link
           to="/sipper"
           className={cx(
-            "relative flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors",
+            "min-h-[44px] min-w-[44px] relative flex items-center justify-center gap-1.5 px-3 rounded-full text-[13px] leading-[18px] font-semibold hig-transition",
             location.pathname === "/sipper"
-              ? "bg-accent text-textPrimary border-accent shadow-xs"
-              : "bg-nested/70 hover:bg-nested border-border text-textPrimary",
+              ? "bg-accent text-accentFg"
+              : "bg-nested hover:bg-accentTint text-textPrimary hover:text-accent",
           )}
           title="Open Sipper (Team Chat)"
         >
           <SipperLogo size={16} />
           <span className="hidden sm:inline">Sipper</span>
           {slackUnreadTotal > 0 && (
-            <span className="bg-danger text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">
+            <span className="bg-danger text-white text-[11px] leading-[14px] font-bold px-1.5 py-0.5 rounded-full">
               {slackUnreadTotal}
             </span>
           )}
@@ -140,28 +168,30 @@ export default function Topbar({ onSidebar, boardName }) {
 
         {/* Premium Button / Badge (Desktop & Tablet) */}
         {plan?.is_premium ? (
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-yellow-400/20 to-amber-500/20 border border-yellow-500/40 text-xs font-semibold text-yellow-600">
-            <Crown size={14} className="shrink-0 text-yellow-500" />
+          <div className="hidden sm:flex min-h-[44px] items-center gap-1.5 px-3.5 rounded-full bg-accentTint text-[13px] leading-[18px] font-semibold text-accent">
+            <Crown size={14} className="shrink-0" />
             <span className="hidden lg:inline">
-              Premium - {plan.plan === "yearly" ? "Yearly" : "Monthly"}
+              Premium · {plan.plan === "yearly" ? "Yearly" : "Monthly"}
             </span>
-            <span className="lg:hidden">PRO</span>
+            <span className="lg:hidden">Pro</span>
           </div>
         ) : (
           <button
+            type="button"
             onClick={() => openUpgradeModal()}
-            className="hidden sm:flex relative items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-yellow-400/20 via-amber-400/25 to-yellow-500/20 hover:from-yellow-400/30 border border-yellow-500/50 text-xs font-semibold text-yellow-600 transition-all"
+            className="hidden sm:flex min-h-[44px] items-center gap-1.5 px-3.5 rounded-full bg-accentTint hover:bg-accent/20 text-[13px] leading-[18px] font-semibold text-accent hig-transition cursor-pointer"
           >
-            <Crown size={14} className="text-yellow-500" />
-            <span>Premium</span>
+            <Crown size={14} />
+            <span>Upgrade</span>
           </button>
         )}
 
         {/* Notifications Bell (Visible on Mobile & Desktop) */}
         <div className="relative">
           <button
+            type="button"
             data-tour="notifications"
-            className="relative p-2 rounded-lg hover:bg-nested"
+            className="relative w-11 h-11 rounded-full hover:bg-nested flex items-center justify-center text-textPrimary hig-transition cursor-pointer"
             aria-label="Notifications"
             onClick={() => {
               setOpen(open === "notes" ? null : "notes");
@@ -170,77 +200,88 @@ export default function Topbar({ onSidebar, boardName }) {
           >
             <Bell size={19} />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-danger" />
+              <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-danger ring-2 ring-panel" />
             )}
           </button>
 
           {open === "notes" && (
-            <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-11 w-[calc(100vw-1.5rem)] sm:w-80 max-h-96 overflow-y-auto bg-panel shadow-large border border-border rounded-xl z-50">
-              <div className="p-3 flex justify-between items-center border-b border-border sticky top-0 bg-panel">
-                <b className="text-sm">Notifications</b>
-                <div className="flex items-center gap-3">
+            <div className="fixed sm:absolute right-3 sm:right-0 top-[70px] sm:top-14 w-[calc(100vw-1.5rem)] sm:w-80 max-h-96 overflow-y-auto bg-panel border border-border shadow-glass rounded-[14px] z-50 animate-fade-in">
+              <div className="p-3.5 flex justify-between items-center border-b border-border sticky top-0 bg-panel z-10">
+                <b className="text-[15px] leading-[20px] font-semibold text-textPrimary">
+                  Notifications
+                </b>
+                <div className="flex items-center gap-1">
                   <button
-                    className="text-xs text-textSecondary hover:text-textPrimary"
+                    type="button"
+                    className="min-h-[44px] px-2.5 rounded-full text-[13px] leading-[18px] font-medium text-accent hover:bg-accentTint hig-transition cursor-pointer"
                     onClick={markAllNotificationsRead}
                   >
-                    Mark all as read
+                    Mark all read
                   </button>
                   <button
-                    className="sm:hidden text-textSecondary hover:text-textPrimary"
+                    type="button"
+                    aria-label="Close notifications"
+                    className="sm:hidden w-11 h-11 rounded-full flex items-center justify-center text-textSecondary hover:text-textPrimary hover:bg-nested"
                     onClick={() => setOpen(null)}
                   >
-                    <X size={15} />
+                    <X size={16} />
                   </button>
                 </div>
               </div>
               {notes.length === 0 && (
-                <div className="p-4 text-center text-xs text-textSecondary">
+                <div className="p-6 text-center text-[13px] leading-[18px] text-textSecondary bg-panel">
                   No notifications yet.
                 </div>
               )}
-              {notes.map((n) => {
-                const isInviteType =
-                  n.type === "invite" || n.type === "channel_invite";
-                const isPendingInvite =
-                  isInviteType && !n.is_read && !handled.includes(n.id);
-                return (
-                  <div
-                    key={n.id}
-                    className={cx(
-                      "p-3 border-b border-border last:border-0",
-                      !n.is_read && "bg-accent/10",
-                    )}
-                  >
-                    <div className="text-sm font-semibold">{n.message}</div>
-                    <div className="text-[11px] text-textSecondary mt-1">
-                      {new Date(n.created_at).toLocaleString()}
+              <div className="bg-panel divide-y divide-border">
+                {notes.map((n) => {
+                  const isInviteType =
+                    n.type === "invite" || n.type === "channel_invite";
+                  const isPendingInvite =
+                    isInviteType && !n.is_read && !handled.includes(n.id);
+                  return (
+                    <div
+                      key={n.id}
+                      className={cx(
+                        "p-3.5",
+                        !n.is_read && "bg-accentTint/50",
+                      )}
+                    >
+                      <div className="text-[13px] leading-[18px] font-semibold text-textPrimary">
+                        {n.message}
+                      </div>
+                      <div className="text-[12px] leading-[16px] text-textSecondary mt-1">
+                        {new Date(n.created_at).toLocaleString()}
+                      </div>
+                      {isPendingInvite && (
+                        <div className="flex gap-2 mt-2.5">
+                          <button
+                            type="button"
+                            onClick={() => handleAccept(n)}
+                            className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 text-[13px] leading-[18px] font-semibold bg-accent text-accentFg rounded-full px-3 hover:brightness-95 hig-transition cursor-pointer"
+                          >
+                            <Check size={14} />
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReject(n)}
+                            className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 text-[13px] leading-[18px] font-semibold bg-nested text-textPrimary rounded-full px-3 hover:bg-border hig-transition cursor-pointer"
+                          >
+                            <X size={14} />
+                            Decline
+                          </button>
+                        </div>
+                      )}
+                      {isInviteType && (n.is_read || handled.includes(n.id)) && (
+                        <div className="text-[12px] leading-[16px] text-success mt-1.5 font-semibold">
+                          Handled
+                        </div>
+                      )}
                     </div>
-                    {isPendingInvite && (
-                      <div className="flex gap-2 mt-2">
-                        <button
-                          onClick={() => handleAccept(n)}
-                          className="flex-1 flex items-center justify-center gap-1 text-xs font-semibold bg-success text-white rounded px-2 py-1.5"
-                        >
-                          <Check size={12} />
-                          Accept
-                        </button>
-                        <button
-                          onClick={() => handleReject(n)}
-                          className="flex-1 flex items-center justify-center gap-1 text-xs font-semibold bg-nested rounded px-2 py-1.5"
-                        >
-                          <X size={12} />
-                          Reject
-                        </button>
-                      </div>
-                    )}
-                    {isInviteType && (n.is_read || handled.includes(n.id)) && (
-                      <div className="text-[11px] text-success mt-1.5 font-semibold">
-                        Handled ✓
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
@@ -248,81 +289,86 @@ export default function Topbar({ onSidebar, boardName }) {
         {/* Profile Avatar Menu (Desktop & Mobile) */}
         <div className="relative">
           <button
+            type="button"
             data-tour="user-menu"
             onClick={() => setOpen(open === "user" ? null : "user")}
-            className="flex items-center gap-1 sm:gap-2 rounded-lg hover:bg-nested p-1"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 rounded-full hover:bg-nested px-1.5 hig-transition cursor-pointer"
             aria-label="Profile menu"
           >
             <Avatar user={user || users[0]} />
-            <ChevronDown size={14} className="hidden sm:inline" />
           </button>
           {open === "user" && (
-            <div className="absolute right-0 top-11 w-48 bg-panel shadow-large border border-border rounded-xl p-1 z-50">
-              <div className="px-3 py-2 border-b border-border mb-1">
-                <div className="text-xs font-bold truncate">{user?.name}</div>
-                <div className="text-[11px] text-textSecondary truncate">
+            <div className="absolute right-0 top-14 w-56 bg-panel border border-border shadow-glass rounded-[14px] p-1.5 z-50 animate-fade-in">
+              <div className="px-3 py-2.5 border-b border-border mb-1">
+                <div className="text-[13px] leading-[18px] font-semibold text-textPrimary truncate">
+                  {user?.name}
+                </div>
+                <div className="text-[12px] leading-[16px] text-textSecondary truncate">
                   {user?.email}
                 </div>
               </div>
               <Link
-                className="flex items-center gap-2 px-3 py-2 text-sm rounded hover:bg-nested"
+                className="min-h-[44px] flex items-center gap-2.5 px-3 text-[15px] leading-[20px] rounded-[10px] text-textPrimary hover:bg-nested hig-transition"
                 to="/settings"
                 onClick={() => setOpen(null)}
               >
-                <User size={14} />
+                <User size={16} className="text-textSecondary" />
                 Profile & Settings
               </Link>
               <button
-                className="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded hover:bg-nested"
+                type="button"
+                className="w-full min-h-[44px] flex items-center gap-2.5 text-left px-3 text-[15px] leading-[20px] rounded-[10px] text-textPrimary hover:bg-nested hig-transition cursor-pointer"
                 onClick={async () => {
                   setOpen(null);
                   const ok = await replayTour();
                   if (ok) navigate("/");
                 }}
               >
-                <Compass size={14} />
+                <Compass size={16} className="text-textSecondary" />
                 Take the tour
               </button>
+              <div className="my-1 border-t border-border" />
               <button
-                className="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded hover:bg-nested text-danger"
+                type="button"
+                className="w-full min-h-[44px] flex items-center gap-2.5 text-left px-3 text-[15px] leading-[20px] rounded-[10px] hover:bg-danger/10 text-danger font-medium hig-transition cursor-pointer"
                 onClick={handleLogout}
               >
-                <LogOut size={14} />
+                <LogOut size={16} />
                 Log out
               </button>
             </div>
           )}
         </div>
 
-        {/* Mobile Three-Dot Overflow Menu (for tight screens & extra actions) */}
+        {/* Mobile Three-Dot Overflow Menu */}
         <div className="relative sm:hidden">
           <button
             type="button"
             onClick={() =>
               setOpen(open === "mobileOverflow" ? null : "mobileOverflow")
             }
-            className="p-2 rounded-lg hover:bg-nested relative"
+            className="w-11 h-11 rounded-full hover:bg-nested flex items-center justify-center text-textPrimary hig-transition cursor-pointer"
             aria-label="More options"
           >
             <MoreVertical size={18} />
           </button>
 
           {open === "mobileOverflow" && (
-            <div className="fixed right-3 top-16 w-56 bg-panel shadow-large border border-border rounded-xl p-1.5 z-50 space-y-0.5">
+            <div className="fixed right-3 top-[70px] w-60 bg-panel border border-border shadow-glass rounded-[14px] p-1.5 z-50 space-y-0.5 animate-fade-in">
               <button
                 type="button"
                 onClick={() => {
                   setOpen("notes");
                   if (user) fetchNotifications();
                 }}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg hover:bg-nested text-left"
+                className="w-full min-h-[44px] flex items-center justify-between px-3 text-[15px] leading-[20px] rounded-[10px] text-textPrimary hover:bg-nested text-left hig-transition cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <Bell size={15} />
+                <span className="flex items-center gap-2.5">
+                  <Bell size={16} className="text-textSecondary" />
                   Notifications
                 </span>
                 {unreadCount > 0 && (
-                  <span className="bg-danger text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                  <span className="bg-danger text-white text-[11px] font-bold px-2 py-0.5 rounded-full">
                     {unreadCount}
                   </span>
                 )}
@@ -331,32 +377,32 @@ export default function Topbar({ onSidebar, boardName }) {
               <Link
                 to="/settings"
                 onClick={() => setOpen(null)}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg hover:bg-nested"
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 text-[15px] leading-[20px] rounded-[10px] text-textPrimary hover:bg-nested hig-transition"
               >
-                <User size={15} />
+                <User size={16} className="text-textSecondary" />
                 Profile
               </Link>
 
               <Link
                 to="/settings"
                 onClick={() => setOpen(null)}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg hover:bg-nested"
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 text-[15px] leading-[20px] rounded-[10px] text-textPrimary hover:bg-nested hig-transition"
               >
-                <Settings size={15} />
+                <Settings size={16} className="text-textSecondary" />
                 Settings
               </Link>
 
               <Link
                 to="/sipper"
                 onClick={() => setOpen(null)}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg hover:bg-nested"
+                className="w-full min-h-[44px] flex items-center justify-between px-3 text-[15px] leading-[20px] rounded-[10px] text-textPrimary hover:bg-nested hig-transition"
               >
-                <span className="flex items-center gap-2">
-                  <SipperLogo size={15} />
+                <span className="flex items-center gap-2.5">
+                  <SipperLogo size={16} />
                   Sipper Chat
                 </span>
                 {slackUnreadTotal > 0 && (
-                  <span className="bg-accent text-textPrimary text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                  <span className="bg-accent text-accentFg text-[11px] font-bold px-2 py-0.5 rounded-full">
                     {slackUnreadTotal}
                   </span>
                 )}
@@ -369,9 +415,9 @@ export default function Topbar({ onSidebar, boardName }) {
                     setOpen(null);
                     openUpgradeModal();
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg hover:bg-nested text-amber-600 font-semibold text-left"
+                  className="w-full min-h-[44px] flex items-center gap-2.5 px-3 text-[15px] leading-[20px] rounded-[10px] hover:bg-accentTint text-accent font-semibold text-left hig-transition cursor-pointer"
                 >
-                  <Crown size={15} />
+                  <Crown size={16} />
                   Upgrade to Premium
                 </button>
               )}
@@ -381,9 +427,9 @@ export default function Topbar({ onSidebar, boardName }) {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg hover:bg-danger/10 text-danger text-left"
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 text-[15px] leading-[20px] rounded-[10px] hover:bg-danger/10 text-danger font-medium text-left hig-transition cursor-pointer"
               >
-                <LogOut size={15} />
+                <LogOut size={16} />
                 Log out
               </button>
             </div>

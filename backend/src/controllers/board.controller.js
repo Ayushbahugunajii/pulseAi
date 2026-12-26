@@ -52,6 +52,7 @@ export const BoardController = {
         workspaceId: workspace_id,
         name: titleCasedName,
         color,
+        createdBy: req.userId,
       });
       res.status(201).json(board);
     } catch (err) {

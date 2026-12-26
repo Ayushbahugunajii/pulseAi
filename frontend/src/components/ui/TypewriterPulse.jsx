@@ -3,7 +3,6 @@ import { useState, useEffect } from "react";
 export default function TypewriterPulse({ className = "" }) {
   const fullWord = "Pulse";
   const [displayText, setDisplayText] = useState("");
-  const [showDot, setShowDot] = useState(false);
 
   useEffect(() => {
     let charIndex = 0;
@@ -15,8 +14,6 @@ export default function TypewriterPulse({ className = "" }) {
         if (charIndex <= fullWord.length) {
           setDisplayText(fullWord.slice(0, charIndex));
           if (charIndex === fullWord.length) {
-            setShowDot(true);
-            // Hold completed word for 1.2s before restarting
             timeoutId = setTimeout(() => {
               isDeleting = true;
               step();
@@ -24,11 +21,9 @@ export default function TypewriterPulse({ className = "" }) {
             return;
           }
           charIndex++;
-          timeoutId = setTimeout(step, 180); // slow typing speed
+          timeoutId = setTimeout(step, 180);
         }
       } else {
-        // Smooth reset to type again
-        setShowDot(false);
         setDisplayText("");
         charIndex = 1;
         isDeleting = false;
@@ -36,7 +31,6 @@ export default function TypewriterPulse({ className = "" }) {
       }
     }
 
-    // Initial slight pause before typing starts
     timeoutId = setTimeout(step, 150);
 
     return () => clearTimeout(timeoutId);
@@ -44,15 +38,10 @@ export default function TypewriterPulse({ className = "" }) {
 
   return (
     <div className={`flex items-center justify-center select-none ${className}`}>
-      <span
-        className="text-3xl sm:text-4xl tracking-tight text-textPrimary"
-        style={{ fontFamily: "'Nunito', sans-serif", fontWeight: 900 }}
-      >
+      <span className="text-[34px] leading-[41px] font-bold tracking-[-0.022em] text-textPrimary">
         {displayText}
-        {showDot && <span className="text-success">.</span>}
       </span>
-      {/* Sleek animated cursor */}
-      <span className="w-[3px] h-7 sm:h-8 bg-textPrimary/70 ml-1 rounded-full animate-pulse" />
+      <span className="w-[3px] h-7 bg-accent ml-1.5 rounded-full animate-pulse" />
     </div>
   );
 }

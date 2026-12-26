@@ -31,8 +31,8 @@ export default function ProfileSettings() {
   const isDirty = JSON.stringify(form) !== JSON.stringify(toForm(user));
 
   const inputCls =
-    "w-full h-10 px-3 rounded-lg border border-border bg-panelAlt text-sm outline-none focus:ring-2 focus:ring-accent";
-  const labelCls = "block text-xs font-semibold text-textSecondary mb-1.5";
+    "w-full min-h-[44px] px-3.5 rounded-[10px] border border-border bg-panelAlt text-[15px] leading-[20px] text-textPrimary outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+  const labelCls = "block text-[13px] leading-[18px] font-medium text-textPrimary mb-1.5";
 
   const handlePhoto = async (e) => {
     const file = e.target.files?.[0];
@@ -85,9 +85,11 @@ export default function ProfileSettings() {
   };
 
   return (
-    <section className="bg-panel rounded-xl border border-border p-5 md:p-6">
-      <h2 className="font-bold text-base mb-1">Profile Settings</h2>
-      <p className="text-xs text-textSecondary mb-5">
+    <section className="bg-panel rounded-[14px] border border-border p-5 md:p-6 shadow-soft">
+      <h2 className="text-[17px] leading-[22px] font-semibold text-textPrimary mb-1">
+        Profile Settings
+      </h2>
+      <p className="text-[13px] leading-[18px] text-textSecondary mb-5">
         Manage your personal details and public identity in Pulse AI.
       </p>
 
@@ -101,8 +103,9 @@ export default function ProfileSettings() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
+            aria-label="Change photo"
             title="Change photo"
-            className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-accent text-textPrimary flex items-center justify-center shadow-soft hover:brightness-95"
+            className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-btnBg text-btnFg border border-black/15 dark:border-white/20 flex items-center justify-center shadow-soft hover:opacity-90 hig-transition cursor-pointer"
           >
             <Camera size={14} />
           </button>
@@ -115,10 +118,14 @@ export default function ProfileSettings() {
           />
         </div>
         <div className="min-w-0">
-          <div className="font-semibold text-base truncate">{user?.name}</div>
-          <div className="text-xs text-textSecondary truncate">{user?.email}</div>
+          <div className="font-semibold text-[17px] leading-[22px] text-textPrimary truncate">
+            {user?.name}
+          </div>
+          <div className="text-[13px] leading-[18px] text-textSecondary truncate">
+            {user?.email}
+          </div>
           <Button
-            variant="outline"
+            variant="secondary"
             className="mt-2.5"
             onClick={() => fileRef.current?.click()}
           >

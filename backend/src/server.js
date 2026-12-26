@@ -19,8 +19,10 @@ import path from "path";
 import { fileURLToPath } from "url";
 import aiRoutes from "./routes/ai.routes.js";
 import slackRoutes from "./routes/slack.routes.js";
+import calendarRoutes from "./routes/calendar.routes.js";
 import { initSocketServer } from "./socket/index.js";
 import { initSlackTables } from "./db/slack_init.js";
+import { initCalendarTables } from "./db/calendar_init.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,10 +36,34 @@ const server = http.createServer(app);
 // Initialize Socket.IO
 initSocketServer(server);
 
-// Initialize Slack/Sipper DB Tables before accepting requests
+// Initialize Slack/Sipper & Calendar DB Tables before accepting requests
 await initSlackTables();
+await initCalendarTables();
 
-app.use(cors());
+const ALLOWED_ORIGINS = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:4173",
+  "http://127.0.0.1:4173",
+  ...(process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
+    : []),
+];
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    optionsSuccessStatus: 204,
+  })
+);
 app.use(express.json({ limit: "25mb" }));
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
@@ -61,6 +87,7 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/plan", planRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/slack", slackRoutes);
+app.use("/api/calendar", calendarRoutes);
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));

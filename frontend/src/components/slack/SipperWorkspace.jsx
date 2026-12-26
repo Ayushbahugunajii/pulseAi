@@ -30,6 +30,7 @@ import {
   Crown,
   PanelLeftClose,
   PanelLeftOpen,
+  ArrowLeft,
 } from "lucide-react";
 import { usePulseStore } from "@/store/usePulseStore";
 import { api } from "@/lib/api";
@@ -68,7 +69,7 @@ export default function SipperWorkspace({ isModal = false, onClose }) {
   const [loading, setLoading] = useState(false);
   const [inputContent, setInputContent] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
-  const [isMaximized, setIsMaximized] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(true);
 
   // Collapsible Sipper sidebar (Priority 8)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -796,8 +797,10 @@ export default function SipperWorkspace({ isModal = false, onClose }) {
     <div
       className={
         isModal
-          ? `bg-[#090B0E] text-zinc-100 border border-white/10 rounded-xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 ${
-              isMaximized ? "w-full h-full rounded-none" : "w-[96vw] max-w-6xl h-[88vh]"
+          ? `bg-[#090B0E] text-zinc-100 flex flex-col overflow-hidden transition-all duration-200 ${
+              isMaximized
+                ? "w-full h-full rounded-none border-0"
+                : "w-[96vw] max-w-6xl h-[88vh] m-auto border border-white/10 rounded-xl shadow-2xl"
             }`
           : "flex-1 flex flex-col h-full min-h-0 bg-[#090B0E] text-zinc-100 overflow-hidden"
       }
@@ -815,6 +818,18 @@ export default function SipperWorkspace({ isModal = false, onClose }) {
           >
             {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
+
+          {!isModal && (
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-black hover:bg-zinc-900 border border-white/25 text-white text-[13px] leading-[18px] font-semibold transition-colors cursor-pointer shrink-0"
+              title="Back to Pulse Dashboard"
+            >
+              <ArrowLeft size={15} className="text-white" />
+              <span className="hidden sm:inline">Dashboard</span>
+            </button>
+          )}
 
           <SipperLogo size={30} />
           <div className="min-w-0">
@@ -1600,20 +1615,20 @@ export default function SipperWorkspace({ isModal = false, onClose }) {
                             <div className="mt-2 max-w-md">
                               {msg.file_type?.startsWith("image/") ? (
                                 <a
-                                  href={`http://localhost:5000${msg.file_url}`}
+                                  href={`${import.meta.env.VITE_BACKEND_URL || ""}${msg.file_url}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="block rounded-lg overflow-hidden border border-white/10"
                                 >
                                   <img
-                                    src={`http://localhost:5000${msg.file_url}`}
+                                    src={`${import.meta.env.VITE_BACKEND_URL || ""}${msg.file_url}`}
                                     alt={msg.file_name}
                                     className="max-h-60 max-w-full object-contain bg-black/40"
                                   />
                                 </a>
                               ) : (
                                 <a
-                                  href={`http://localhost:5000${msg.file_url}`}
+                                  href={`${import.meta.env.VITE_BACKEND_URL || ""}${msg.file_url}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="flex items-center gap-3 p-2.5 rounded-lg border border-white/10 bg-[#141922] hover:bg-[#19202C] transition-colors"

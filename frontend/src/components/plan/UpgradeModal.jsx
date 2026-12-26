@@ -142,29 +142,35 @@ export default function UpgradeModal() {
           {/* FREE */}
           <div
             className={cx(
-              "rounded-xl border p-5 flex flex-col justify-between transition-all",
+              "rounded-[14px] border p-5 flex flex-col justify-between hig-transition bg-panel",
               !isPremium
-                ? "border-accent bg-accent/5 ring-2 ring-accent/30"
-                : "border-border bg-panel",
+                ? "border-accent ring-2 ring-accent/20"
+                : "border-border",
             )}
           >
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h3 className="font-bold text-base">Free</h3>
+                <h3 className="text-[17px] leading-[22px] font-semibold text-textPrimary">
+                  Free
+                </h3>
                 {!isPremium && (
-                  <span className="text-[11px] font-semibold bg-nested px-2 py-0.5 rounded-full text-textSecondary">
+                  <span className="text-[12px] leading-[16px] font-semibold bg-nested px-2.5 py-0.5 rounded-full text-textSecondary">
                     Current plan
                   </span>
                 )}
               </div>
               <div className="mb-3">
-                <span className="text-3xl font-extrabold tracking-tight">₹0</span>
-                <span className="text-xs text-textSecondary ml-1">/ month</span>
+                <span className="text-[28px] leading-[34px] font-bold tracking-tight text-textPrimary">
+                  ₹0
+                </span>
+                <span className="text-[13px] leading-[18px] text-textSecondary ml-1">
+                  / month
+                </span>
               </div>
-              <p className="text-xs text-textSecondary leading-relaxed mb-4">
+              <p className="text-[13px] leading-[18px] text-textSecondary mb-4">
                 Essential project tracking for individuals and small tests.
               </p>
-              <ul className="text-xs space-y-2 text-textSecondary mb-6">
+              <ul className="text-[13px] leading-[18px] space-y-2 text-textSecondary mb-6">
                 <li className="flex items-center gap-2">
                   <Check size={14} className="text-success shrink-0" />
                   <span>3 boards per workspace</span>
@@ -188,9 +194,9 @@ export default function UpgradeModal() {
               </ul>
             </div>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={!isPremium}
-              className="w-full text-xs font-semibold"
+              className="w-full"
             >
               {!isPremium ? "Active" : "Downgrade"}
             </Button>
@@ -199,35 +205,41 @@ export default function UpgradeModal() {
           {/* MONTHLY */}
           <div
             className={cx(
-              "rounded-xl border p-5 flex flex-col justify-between transition-all",
+              "rounded-[14px] border p-5 flex flex-col justify-between hig-transition bg-panel",
               isPremium && currentPlan === "monthly"
-                ? "border-accent bg-accent/5 ring-2 ring-accent/30"
-                : "border-border bg-panel",
+                ? "border-accent ring-2 ring-accent/20"
+                : "border-border",
             )}
           >
             <div>
               <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5 font-bold text-base">
-                  <Crown size={16} className="text-accent" />
+                <div className="flex items-center gap-1.5 text-[17px] leading-[22px] font-semibold text-textPrimary">
+                  <Crown size={16} className="text-textPrimary" />
                   <span>Monthly</span>
                 </div>
                 {isPremium && currentPlan === "monthly" && (
-                  <span className="text-[11px] font-semibold bg-accent/20 text-accent px-2 py-0.5 rounded-full">
+                  <span className="text-[12px] leading-[16px] font-semibold bg-accentTint text-accent px-2.5 py-0.5 rounded-full">
                     Current plan
                   </span>
                 )}
               </div>
               <div className="mb-3">
-                <span className="text-3xl font-extrabold tracking-tight">₹299</span>
-                <span className="text-xs text-textSecondary ml-1">/ month</span>
+                <span className="text-[28px] leading-[34px] font-bold tracking-tight text-textPrimary">
+                  ₹299
+                </span>
+                <span className="text-[13px] leading-[18px] text-textSecondary ml-1">
+                  / month
+                </span>
               </div>
-              <p className="text-xs text-textSecondary leading-relaxed mb-4">
+              <p className="text-[13px] leading-[18px] text-textSecondary mb-4">
                 Full power and unlimited collaboration for growing projects.
               </p>
-              <ul className="text-xs space-y-2 text-textSecondary mb-6">
+              <ul className="text-[13px] leading-[18px] space-y-2 text-textSecondary mb-6">
                 <li className="flex items-center gap-2">
                   <Check size={14} className="text-success shrink-0" />
-                  <span className="font-medium text-textPrimary">Unlimited boards & members</span>
+                  <span className="font-medium text-textPrimary">
+                    Unlimited boards & members
+                  </span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check size={14} className="text-success shrink-0" />
@@ -256,51 +268,61 @@ export default function UpgradeModal() {
               </ul>
             </div>
             <Button
-              variant={isPremium && currentPlan === "monthly" ? "outline" : "primary"}
+              variant={
+                isPremium && currentPlan === "monthly" ? "secondary" : "primary"
+              }
               onClick={() => openActivationModal("monthly")}
               disabled={isPremium && currentPlan === "monthly"}
-              className="w-full text-xs font-semibold"
+              className="w-full"
             >
-              {isPremium && currentPlan === "monthly" ? "Active Plan" : "Choose Monthly"}
+              {isPremium && currentPlan === "monthly"
+                ? "Active Plan"
+                : "Choose Monthly"}
             </Button>
           </div>
 
           {/* YEARLY */}
           <div
             className={cx(
-              "rounded-xl border p-5 flex flex-col justify-between transition-all relative overflow-hidden",
+              "rounded-[14px] border p-5 flex flex-col justify-between hig-transition relative overflow-hidden bg-panel",
               isPremium && currentPlan === "yearly"
-                ? "border-accent bg-accent/5 ring-2 ring-accent/30"
-                : "border-accent bg-gradient-to-b from-accent/10 to-panel shadow-md",
+                ? "border-accent ring-2 ring-accent/20"
+                : "border-accent shadow-medium",
             )}
           >
-            <div className="absolute top-2 right-2 flex items-center gap-1">
-              <span className="bg-success text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+            <div className="absolute top-3 right-3 flex items-center gap-1">
+              <span className="bg-success text-white text-[11px] font-semibold px-2 py-0.5 rounded-full">
                 Save ~64%
               </span>
-              <span className="bg-accent text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+              <span className="bg-btnBg text-btnFg text-[11px] font-semibold px-2 py-0.5 rounded-full">
                 Best value
               </span>
             </div>
             <div>
-              <div className="flex items-center gap-1.5 font-bold text-base mb-2 mt-3 sm:mt-0">
-                <Crown size={16} className="text-accent" />
+              <div className="flex items-center gap-1.5 text-[17px] leading-[22px] font-semibold text-textPrimary mb-2 mt-4 sm:mt-0">
+                <Crown size={16} className="text-textPrimary" />
                 <span>Yearly</span>
               </div>
               <div className="mb-1">
-                <span className="text-3xl font-extrabold tracking-tight">₹1,299</span>
-                <span className="text-xs text-textSecondary ml-1">/ year</span>
+                <span className="text-[28px] leading-[34px] font-bold tracking-tight text-textPrimary">
+                  ₹1,299
+                </span>
+                <span className="text-[13px] leading-[18px] text-textSecondary ml-1">
+                  / year
+                </span>
               </div>
-              <div className="text-[11px] text-accent font-semibold mb-3">
+              <div className="text-[12px] leading-[16px] text-textPrimary font-semibold mb-3">
                 About ₹108/month
               </div>
-              <p className="text-xs text-textSecondary leading-relaxed mb-4">
+              <p className="text-[13px] leading-[18px] text-textSecondary mb-4">
                 Maximum savings with uninterrupted access to all premium features.
               </p>
-              <ul className="text-xs space-y-2 text-textSecondary mb-6">
+              <ul className="text-[13px] leading-[18px] space-y-2 text-textSecondary mb-6">
                 <li className="flex items-center gap-2">
                   <Check size={14} className="text-success shrink-0" />
-                  <span className="font-medium text-textPrimary">All Monthly features included</span>
+                  <span className="font-medium text-textPrimary">
+                    All Monthly features included
+                  </span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check size={14} className="text-success shrink-0" />
@@ -317,38 +339,42 @@ export default function UpgradeModal() {
               </ul>
             </div>
             <Button
-              variant={isPremium && currentPlan === "yearly" ? "outline" : "primary"}
+              variant={
+                isPremium && currentPlan === "yearly" ? "secondary" : "primary"
+              }
               onClick={() => openActivationModal("yearly")}
               disabled={isPremium && currentPlan === "yearly"}
-              className="w-full text-xs font-semibold bg-accent hover:bg-accent/90 text-white"
+              className="w-full"
             >
-              {isPremium && currentPlan === "yearly" ? "Active Plan" : "Choose Yearly"}
+              {isPremium && currentPlan === "yearly"
+                ? "Active Plan"
+                : "Choose Yearly"}
             </Button>
           </div>
         </div>
 
         {/* Feature Comparison Table */}
-        <div className="border border-border rounded-xl overflow-hidden mt-6">
-          <div className="bg-nested/60 px-4 py-3 border-b border-border flex items-center justify-between">
-            <h4 className="text-xs uppercase font-bold tracking-wider text-textSecondary">
+        <div className="bg-panel border border-border rounded-[14px] overflow-hidden mt-6 shadow-soft">
+          <div className="bg-panelAlt px-4 py-3 border-b border-border flex items-center justify-between">
+            <h4 className="text-[12px] leading-[16px] uppercase font-semibold tracking-wider text-textSecondary">
               Detailed Feature Comparison
             </h4>
-            <span className="text-[11px] text-textSecondary">
+            <span className="text-[12px] leading-[16px] text-textSecondary">
               Monthly & Yearly have identical features
             </span>
           </div>
-          <div className="divide-y divide-border text-xs">
+          <div className="divide-y divide-border text-[13px] leading-[18px]">
             {comparisonRows.map((row, i) => (
               <div
                 key={i}
-                className="grid grid-cols-12 px-4 py-2.5 items-center hover:bg-nested/30 transition-colors"
+                className="grid grid-cols-12 px-4 py-2.5 items-center hover:bg-panelAlt hig-transition"
               >
                 <div className="col-span-6 font-medium text-textPrimary">
                   {row.feature}
                 </div>
                 {row.status ? (
                   <div className="col-span-6 text-right">
-                    <span className="inline-block bg-nested text-textSecondary text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                    <span className="inline-block bg-nested text-textSecondary text-[12px] font-semibold px-2.5 py-0.5 rounded-full">
                       {row.status}
                     </span>
                   </div>
@@ -358,12 +384,12 @@ export default function UpgradeModal() {
                       {row.free === true ? (
                         <Check size={14} className="text-success inline" />
                       ) : row.free === false ? (
-                        <Lock size={12} className="text-textSecondary/60 inline" />
+                        <Lock size={13} className="text-textSecondary inline" />
                       ) : (
                         row.free
                       )}
                     </div>
-                    <div className="col-span-3 text-center font-semibold text-accent">
+                    <div className="col-span-3 text-center font-semibold text-textPrimary">
                       {row.premium === true ? (
                         <Check size={14} className="text-success inline" />
                       ) : row.premium === false ? (

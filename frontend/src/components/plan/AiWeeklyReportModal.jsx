@@ -290,15 +290,15 @@ ${(report.nextWeekPriorities || []).map((p) => `- ${p}`).join("\n")}
             </div>
 
             {/* Next Week Priorities */}
-            <div className="p-4 bg-panel border border-border rounded-xl">
-              <div className="flex items-center gap-2 mb-3 font-bold text-xs uppercase tracking-wider text-sky-600">
+            <div className="p-4 bg-panel border border-border rounded-[14px]">
+              <div className="flex items-center gap-2 mb-3 font-semibold text-[12px] leading-[16px] uppercase tracking-wider text-textPrimary">
                 <Zap size={14} />
                 Next Week Recommended Focus
               </div>
-              <ul className="space-y-2 text-xs text-textSecondary">
+              <ul className="space-y-2 text-[13px] leading-[18px] text-textSecondary">
                 {(report.nextWeekPriorities || []).map((p, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <span className="text-sky-500 mt-0.5">•</span>
+                    <span className="text-textPrimary mt-0.5">•</span>
                     <span>{p}</span>
                   </li>
                 ))}

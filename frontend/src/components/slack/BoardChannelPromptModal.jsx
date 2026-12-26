@@ -148,19 +148,19 @@ export default function BoardChannelPromptModal({ onCreated }) {
 
         {error && <p className="text-xs text-danger">{error}</p>}
 
-        <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex items-center justify-between gap-2 pt-2">
           <button
             type="button"
             onClick={() => {
               handleNo();
               navigate("/sipper");
             }}
-            className="text-xs text-textSecondary hover:text-textPrimary hover:underline"
+            className="min-h-[44px] px-2 text-[13px] leading-[18px] font-medium text-textSecondary hover:text-textPrimary hover:underline cursor-pointer"
           >
             Open Sipper
           </button>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={handleNo} disabled={creating}>
+            <Button variant="secondary" onClick={handleNo} disabled={creating}>
               No
             </Button>
             <Button onClick={handleYes} disabled={creating}>

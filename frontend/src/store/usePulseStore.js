@@ -46,6 +46,7 @@ export const usePulseStore = create((set, get) => ({
   },
   upgradeModalOpen: false,
   upgradeHeadline: "",
+  hasPromptedPremiumThisOpen: false,
   activationModalOpen: false,
   selectedPlanForActivation: null,
 
@@ -150,7 +151,22 @@ export const usePulseStore = create((set, get) => ({
   fetchPlan: async () => {
     try {
       const plan = await api.getPlan();
-      set({ plan });
+      const currentUser = get().user;
+      const shouldPrompt =
+        !!currentUser?.onboarding_completed &&
+        !!plan &&
+        !plan.is_premium &&
+        !get().hasPromptedPremiumThisOpen;
+      set({
+        plan,
+        ...(shouldPrompt
+          ? {
+              hasPromptedPremiumThisOpen: true,
+              upgradeModalOpen: true,
+              upgradeHeadline: "",
+            }
+          : {}),
+      });
       return plan;
     } catch (err) {
       console.error("Failed to fetch plan:", err.message);
@@ -216,15 +232,6 @@ export const usePulseStore = create((set, get) => ({
     set({ authLoading: true, authError: "" });
     try {
       const res = await api.googleAuth(payload);
-      if (res.requires_dob) {
-        set({ authLoading: false });
-        return {
-          ok: false,
-          requiresDob: true,
-          pendingToken: res.pendingToken,
-          profile: res.profile,
-        };
-      }
       tokenStorage.set(res.token);
       applyThemePreference(res.user?.preferences?.theme);
       set({
@@ -274,6 +281,14 @@ export const usePulseStore = create((set, get) => ({
       slackOpen: false,
       boardChannelPrompt: null,
       slackUnreadTotal: 0,
+      hasPromptedPremiumThisOpen: false,
+      upgradeModalOpen: false,
+      upgradeHeadline: "",
+      calendarModalOpen: false,
+      calendarBoardId: null,
+      calendarTasksByBoard: {},
+      calendarPermissionsByBoard: {},
+      calendarMembersByBoard: {},
     });
   },
   user: null,
@@ -281,6 +296,11 @@ export const usePulseStore = create((set, get) => ({
   boards: [],
   weeklySummary: null,
   notifications: [],
+  calendarModalOpen: false,
+  calendarBoardId: null,
+  calendarTasksByBoard: {},
+  calendarPermissionsByBoard: {},
+  calendarMembersByBoard: {},
   profile: seedUsers[0],
   activeTimer: null,
   setTimer: (timer) => set({ activeTimer: timer }),
@@ -1116,5 +1136,87 @@ export const usePulseStore = create((set, get) => ({
     } catch (err) {
       console.error("Failed to rename board:", err.message);
     }
+  },
+  openCalendarModal: (boardId = null) =>
+    set((s) => ({
+      calendarModalOpen: true,
+      calendarBoardId: boardId || s.boards[0]?.id || null,
+    })),
+  closeCalendarModal: () => set({ calendarModalOpen: false }),
+  fetchCalendarTasks: async (boardId, params = {}) => {
+    if (!boardId) return null;
+    try {
+      const data = await api.getCalendarTasks(boardId, params);
+      set((s) => ({
+        calendarTasksByBoard: {
+          ...s.calendarTasksByBoard,
+          [boardId]: data.tasks || [],
+        },
+        calendarPermissionsByBoard: {
+          ...s.calendarPermissionsByBoard,
+          [boardId]: data.permissions || {
+            is_board_owner: false,
+            can_create_unlinked: false,
+            creatable_card_ids: [],
+            can_manage_any: false,
+          },
+        },
+        calendarMembersByBoard: {
+          ...s.calendarMembersByBoard,
+          [boardId]: data.mentionable_members || [],
+        },
+      }));
+      return data;
+    } catch (err) {
+      console.error("Failed to fetch calendar tasks:", err.message);
+      return null;
+    }
+  },
+  createCalendarTask: async (payload) => {
+    const created = await api.createCalendarTask(payload);
+    set((s) => {
+      const existing = s.calendarTasksByBoard[created.board_id] || [];
+      return {
+        calendarTasksByBoard: {
+          ...s.calendarTasksByBoard,
+          [created.board_id]: [...existing, created].sort((a, b) =>
+            `${a.task_date} ${a.start_time}`.localeCompare(
+              `${b.task_date} ${b.start_time}`,
+            ),
+          ),
+        },
+      };
+    });
+    return created;
+  },
+  updateCalendarTask: async (taskId, payload) => {
+    const updated = await api.updateCalendarTask(taskId, payload);
+    set((s) => {
+      const existing = s.calendarTasksByBoard[updated.board_id] || [];
+      return {
+        calendarTasksByBoard: {
+          ...s.calendarTasksByBoard,
+          [updated.board_id]: existing
+            .map((t) => (t.id === updated.id ? updated : t))
+            .sort((a, b) =>
+              `${a.task_date} ${a.start_time}`.localeCompare(
+                `${b.task_date} ${b.start_time}`,
+              ),
+            ),
+        },
+      };
+    });
+    return updated;
+  },
+  deleteCalendarTask: async (boardId, taskId) => {
+    await api.deleteCalendarTask(taskId);
+    set((s) => ({
+      calendarTasksByBoard: {
+        ...s.calendarTasksByBoard,
+        [boardId]: (s.calendarTasksByBoard[boardId] || []).filter(
+          (t) => t.id !== taskId,
+        ),
+      },
+    }));
   },
 }));

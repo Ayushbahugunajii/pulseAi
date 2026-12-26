@@ -19,16 +19,14 @@ export const BoardModel = {
     return rows;
   },
 
-  async create({ workspaceId, name, color }) {
+  async create({ workspaceId, name, color, createdBy = null }) {
+    const id = randomUUID();
     const titleCasedName = toTitleCase(name);
-    const [result] = await pool.query(
-      "INSERT INTO boards (id, name, workspace_id, color) VALUES (UUID(), ?, ?, ?)",
-      [titleCasedName, workspaceId, color],
+    await pool.query(
+      "INSERT INTO boards (id, name, workspace_id, color, created_by) VALUES (?, ?, ?, ?, ?)",
+      [id, titleCasedName, workspaceId, color, createdBy],
     );
-    const [rows] = await pool.query(
-      "SELECT * FROM boards WHERE workspace_id = ? AND name = ? ORDER BY created_at DESC LIMIT 1",
-      [workspaceId, titleCasedName],
-    );
+    const [rows] = await pool.query("SELECT * FROM boards WHERE id = ?", [id]);
     return rows[0];
   },
 
@@ -107,10 +105,13 @@ export const BoardModel = {
     const dueThisWeekCards = [];
     const overdueCards = [];
     const completedThisWeekCards = [];
+    const recentCreatedCards = [];
+    const seenDueIds = new Set();
+    const weekAgo = new Date(Date.now() - 7 * 86400000);
 
     for (const row of rows) {
       if (row.is_completed) {
-        if (row.completed_at && new Date(row.completed_at) >= new Date(Date.now() - 7 * 86400000)) {
+        if (row.completed_at && new Date(row.completed_at) >= weekAgo) {
           completedThisWeekCards.push(row);
         }
         continue;
@@ -120,9 +121,16 @@ export const BoardModel = {
         due.setHours(0, 0, 0, 0);
         if (due < today) {
           overdueCards.push({ ...row, is_overdue: true });
+          seenDueIds.add(row.id);
+          continue;
         } else if (due <= nextWeek) {
           dueThisWeekCards.push({ ...row, is_overdue: false });
+          seenDueIds.add(row.id);
+          continue;
         }
+      }
+      if (row.created_at && new Date(row.created_at) >= weekAgo && !seenDueIds.has(row.id)) {
+        recentCreatedCards.push(row);
       }
     }
 
@@ -130,8 +138,10 @@ export const BoardModel = {
       dueThisWeekCount: dueThisWeekCards.length,
       overdueCount: overdueCards.length,
       completedThisWeekCount: completedThisWeekCards.length,
-      dueCards: [...overdueCards, ...dueThisWeekCards].slice(0, 8),
-      recentCompleted: completedThisWeekCards.slice(0, 5),
+      recentCreatedCount: recentCreatedCards.length,
+      dueCards: [...overdueCards, ...dueThisWeekCards],
+      recentCompleted: completedThisWeekCards,
+      recentCreated: recentCreatedCards,
       updatedAt: new Date().toISOString(),
     };
   },
@@ -209,8 +219,8 @@ export const BoardModel = {
       const boardId = randomUUID();
       const titleCasedBoardName = toTitleCase(name);
       await conn.query(
-        "INSERT INTO boards (id, name, workspace_id, color) VALUES (?, ?, ?, ?)",
-        [boardId, titleCasedBoardName, workspaceId, color],
+        "INSERT INTO boards (id, name, workspace_id, color, created_by) VALUES (?, ?, ?, ?, ?)",
+        [boardId, titleCasedBoardName, workspaceId, color, createdBy || null],
       );
 
       const outLists = [];

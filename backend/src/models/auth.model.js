@@ -54,7 +54,7 @@ export function calculateAge(dob) {
 
 export const AuthModel = {
   async findByEmail(email) {
-    const [rows] = await pool.query("SELECT * FROM users WHERE email = ?", [
+    const [rows] = await pool.query("SELECT * FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1", [
       String(email || "").trim().toLowerCase(),
     ]);
     return rows[0] || null;

@@ -38,7 +38,7 @@ export const CardController = {
         title: titleCasedTitle,
         description,
         position,
-        createdBy,
+        createdBy: req.userId || createdBy || null,
       });
       broadcastBoardUpdate({ listId, cardId: card?.id });
       res.status(201).json(card);

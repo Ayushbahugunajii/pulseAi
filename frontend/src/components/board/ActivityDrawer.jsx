@@ -3,7 +3,6 @@ import {
   X,
   History,
   Search,
-  Filter,
   Crown,
   Clock,
   Sparkles,
@@ -13,7 +12,6 @@ import {
   Plus,
   Trash2,
   FileDown,
-  User,
 } from "lucide-react";
 import { usePulseStore } from "@/store/usePulseStore";
 import Button from "@/components/ui/Button";
@@ -21,7 +19,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { cx } from "@/lib/utils";
 
 export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) {
-  const { activities, plan, openUpgradeModal, user } = usePulseStore();
+  const { activities, plan, openUpgradeModal } = usePulseStore();
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -29,7 +27,7 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
 
   const boardActivities = useMemo(() => {
     let list = (activities || []).filter(
-      (a) => !a.boardId || a.boardId === boardId
+      (a) => !a.boardId || a.boardId === boardId,
     );
 
     if (activeTab === "cards") {
@@ -48,7 +46,7 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
         (a) =>
           a.cardTitle?.toLowerCase().includes(q) ||
           a.details?.toLowerCase().includes(q) ||
-          a.userName?.toLowerCase().includes(q)
+          a.userName?.toLowerCase().includes(q),
       );
     }
 
@@ -65,43 +63,43 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
         return {
           icon: Plus,
           label: "Created",
-          color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+          color: "bg-success/15 text-success",
         };
       case "move":
         return {
           icon: ArrowRight,
           label: "Moved",
-          color: "bg-sky-500/10 text-sky-600 border-sky-500/20",
+          color: "bg-accentTint text-accent",
         };
       case "complete":
         return {
           icon: CheckCircle2,
           label: "Completed",
-          color: "bg-success/15 text-success border-success/30",
+          color: "bg-success/15 text-success",
         };
       case "time":
         return {
           icon: Clock,
           label: "Time Logged",
-          color: "bg-purple-500/10 text-purple-600 border-purple-500/20",
+          color: "bg-accentTint text-accent",
         };
       case "ai":
         return {
           icon: Sparkles,
           label: "Pulse AI",
-          color: "bg-amber-500/15 text-amber-600 border-amber-500/30",
+          color: "bg-accentTint text-accent",
         };
       case "delete":
         return {
           icon: Trash2,
           label: "Deleted",
-          color: "bg-danger/10 text-danger border-danger/20",
+          color: "bg-danger/10 text-danger",
         };
       default:
         return {
           icon: Zap,
           label: "Activity",
-          color: "bg-accent/15 text-accent border-accent/30",
+          color: "bg-accentTint text-accent",
         };
     }
   };
@@ -125,7 +123,10 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `activity_logs_${boardName || "board"}.csv`);
+    link.setAttribute(
+      "download",
+      `activity_logs_${boardName || "board"}.csv`,
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -135,55 +136,52 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
-      {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/30 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-black/35 dark:bg-black/60 hig-transition"
         onClick={onClose}
       />
 
-      {/* Drawer */}
-      <div className="relative w-full max-w-md bg-panel h-full shadow-2xl border-l border-border flex flex-col z-10 animate-in slide-in-from-right duration-200">
-        {/* Header */}
+      <div className="liquid-glass relative w-full max-w-md h-full rounded-l-[20px] flex flex-col z-10 animate-slide-in">
         <div className="p-5 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent">
+            <div className="w-9 h-9 rounded-[10px] bg-accentTint flex items-center justify-center text-accent">
               <History size={18} />
             </div>
             <div>
-              <h2 className="font-bold text-base text-textPrimary leading-none">
-                Activity History & Logs
+              <h2 className="font-semibold text-[17px] leading-[22px] text-textPrimary">
+                Activity History
               </h2>
-              <span className="text-xs text-textSecondary mt-1 block">
+              <span className="text-[12px] leading-[16px] text-textSecondary block">
                 Audit trail for {boardName || "this board"}
               </span>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-nested text-textSecondary transition-colors"
+            aria-label="Close activity drawer"
+            className="w-11 h-11 -mr-2 rounded-full hover:bg-nested flex items-center justify-center text-textSecondary hover:text-textPrimary hig-transition cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Search & Filter Bar */}
-        <div className="p-4 border-b border-border space-y-3 bg-panelAlt/40">
+        <div className="p-4 border-b border-border space-y-3">
           <div className="relative">
             <Search
               size={15}
-              className="absolute left-3 top-2.5 text-textSecondary"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-textSecondary pointer-events-none"
             />
             <input
-              type="text"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search logs by card, member, action..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-panel border border-border rounded-lg outline-none focus:ring-2 focus:ring-accent"
+              className="w-full min-h-[44px] pl-10 pr-3 text-[13px] leading-[18px] bg-panel border border-border rounded-[10px] outline-none text-textPrimary placeholder:text-textSecondary focus:border-accent focus:ring-2 focus:ring-accent/30"
             />
           </div>
 
-          {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {[
               { id: "all", label: "All" },
               { id: "cards", label: "Cards" },
@@ -193,12 +191,13 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={cx(
-                  "px-2.5 py-1 rounded-full whitespace-nowrap font-medium transition-colors",
+                  "min-h-[36px] px-3 rounded-full whitespace-nowrap text-[13px] leading-[18px] font-medium hig-transition cursor-pointer",
                   activeTab === tab.id
-                    ? "bg-textPrimary text-white shadow-xs"
-                    : "bg-nested/60 text-textSecondary hover:bg-nested"
+                    ? "bg-accent text-accentFg font-semibold"
+                    : "bg-panel text-textSecondary hover:text-textPrimary",
                 )}
               >
                 {tab.label}
@@ -207,10 +206,9 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
           </div>
         </div>
 
-        {/* Activity Stream */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {visibleActivities.length === 0 ? (
-            <div className="py-12 text-center text-textSecondary text-xs">
+            <div className="py-12 text-center text-textSecondary text-[15px] leading-[20px]">
               <History size={28} className="mx-auto mb-2 opacity-40" />
               <p>No activity logs found for this filter.</p>
             </div>
@@ -221,15 +219,15 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
               return (
                 <div
                   key={act.id}
-                  className="p-3 bg-panel border border-border rounded-xl shadow-xs hover:border-accent/40 transition-colors flex items-start gap-3"
+                  className="p-3.5 bg-panel border border-border rounded-[14px] shadow-soft flex items-start gap-3"
                 >
-                  <Avatar name={act.userName || "User"} size="sm" />
+                  <Avatar user={{ name: act.userName || "User" }} size="sm" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="font-semibold text-xs text-textPrimary truncate">
+                      <span className="font-semibold text-[13px] leading-[18px] text-textPrimary truncate">
                         {act.userName || "Team Member"}
                       </span>
-                      <span className="text-[10px] text-textSecondary whitespace-nowrap shrink-0">
+                      <span className="text-[12px] leading-[16px] text-textSecondary whitespace-nowrap shrink-0">
                         {new Date(act.timestamp).toLocaleTimeString([], {
                           hour: "2-digit",
                           minute: "2-digit",
@@ -237,22 +235,22 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
                       </span>
                     </div>
 
-                    <p className="text-xs text-textSecondary leading-relaxed mb-2">
+                    <p className="text-[13px] leading-[18px] text-textSecondary mb-2">
                       {act.details}
                     </p>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className={cx(
-                          "inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border",
-                          badge.color
+                          "inline-flex items-center gap-1 text-[12px] leading-[16px] font-semibold px-2.5 py-0.5 rounded-full",
+                          badge.color,
                         )}
                       >
-                        <BadgeIcon size={10} />
+                        <BadgeIcon size={11} />
                         {badge.label}
                       </span>
                       {act.cardTitle && (
-                        <span className="text-[10px] font-medium text-textSecondary bg-nested/60 px-2 py-0.5 rounded-md truncate max-w-[150px]">
+                        <span className="text-[12px] leading-[16px] font-medium text-textSecondary bg-panelAlt px-2 py-0.5 rounded-md truncate max-w-[160px]">
                           {act.cardTitle}
                         </span>
                       )}
@@ -263,47 +261,46 @@ export default function ActivityDrawer({ boardId, boardName, isOpen, onClose }) 
             })
           )}
 
-          {/* Locked Overlay for Free Users */}
           {!isPremium && (
-            <div className="mt-4 p-5 rounded-2xl bg-gradient-to-b from-amber-500/10 to-amber-500/5 border border-amber-500/30 text-center relative overflow-hidden">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center mx-auto mb-2 shadow-sm">
+            <div className="mt-4 p-5 rounded-[14px] bg-panel border border-border text-center shadow-soft">
+              <div className="w-10 h-10 rounded-[10px] bg-accentTint text-accent flex items-center justify-center mx-auto mb-2.5">
                 <Crown size={20} />
               </div>
-              <h3 className="font-bold text-sm text-textPrimary mb-1">
+              <h3 className="font-semibold text-[15px] leading-[20px] text-textPrimary mb-1">
                 Unlock Full Activity Audit Trail
               </h3>
-              <p className="text-xs text-textSecondary mb-4 leading-relaxed">
+              <p className="text-[13px] leading-[18px] text-textSecondary mb-4">
                 Free plan displays the 3 most recent actions. Upgrade to Pulse
                 Premium for unlimited searchable history and CSV export.
               </p>
               <Button
+                type="button"
                 variant="primary"
                 onClick={() =>
                   openUpgradeModal(
-                    "Unlock full activity history & audit logs with Pulse Premium"
+                    "Unlock full activity history & audit logs with Pulse Premium",
                   )
                 }
-                className="w-full text-xs font-semibold"
+                className="w-full"
               >
-                <Crown size={14} className="mr-1.5" />
+                <Crown size={15} />
                 Upgrade to Premium
               </Button>
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-border flex items-center justify-between bg-panelAlt/30">
-          <span className="text-xs text-textSecondary">
-            {boardActivities.length} total event{boardActivities.length !== 1 ? "s" : ""}
+        <div className="p-4 border-t border-border flex items-center justify-between">
+          <span className="text-[13px] leading-[18px] text-textSecondary">
+            {boardActivities.length} total event
+            {boardActivities.length !== 1 ? "s" : ""}
           </span>
           <Button
-            variant="outline"
-            size="sm"
+            type="button"
+            variant="secondary"
             onClick={handleExportCsv}
-            className="text-xs flex items-center gap-1.5"
           >
-            <FileDown size={14} />
+            <FileDown size={15} />
             Export Logs
           </Button>
         </div>

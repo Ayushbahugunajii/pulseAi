@@ -8,9 +8,27 @@ export async function initSlackTables() {
     const targetCharset = targetCollation.split("_")[0] || "utf8mb4";
     const tableSuffix = `ENGINE=InnoDB DEFAULT CHARSET=${targetCharset} COLLATE=${targetCollation}`;
 
-    // 0a. Ensure users table supports Google OAuth, DOB, and Settings preferences
+    // 0a. Ensure users table supports Google OAuth, DOB, onboarding, and Settings preferences
     const [userCols] = await pool.query("SHOW COLUMNS FROM users");
     const userColNames = new Set(userCols.map((c) => c.Field));
+    if (!userColNames.has("profession")) {
+      await pool.query("ALTER TABLE users ADD COLUMN profession VARCHAR(60) DEFAULT NULL");
+    }
+    if (!userColNames.has("dob")) {
+      await pool.query("ALTER TABLE users ADD COLUMN dob DATE DEFAULT NULL");
+    }
+    if (!userColNames.has("slack_id")) {
+      await pool.query("ALTER TABLE users ADD COLUMN slack_id VARCHAR(100) DEFAULT NULL");
+    }
+    if (!userColNames.has("referral_source")) {
+      await pool.query("ALTER TABLE users ADD COLUMN referral_source VARCHAR(60) DEFAULT NULL");
+    }
+    if (!userColNames.has("onboarding_completed")) {
+      await pool.query("ALTER TABLE users ADD COLUMN onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE");
+    }
+    if (!userColNames.has("tours_seen")) {
+      await pool.query("ALTER TABLE users ADD COLUMN tours_seen VARCHAR(255) DEFAULT ''");
+    }
     if (!userColNames.has("auth_provider")) {
       await pool.query("ALTER TABLE users ADD COLUMN auth_provider VARCHAR(30) DEFAULT 'local'");
     }
@@ -25,14 +43,32 @@ export async function initSlackTables() {
       await pool.query("ALTER TABLE users MODIFY COLUMN password_hash VARCHAR(255) NULL");
     }
 
-    // 0b. Ensure workspaces table supports auto_sync_sipper toggle
+    // 0b. Ensure workspaces table supports subscription plan & auto_sync_sipper toggle
     const [wsCols] = await pool.query("SHOW COLUMNS FROM workspaces");
     const wsColNames = new Set(wsCols.map((c) => c.Field));
+    if (!wsColNames.has("plan")) {
+      await pool.query("ALTER TABLE workspaces ADD COLUMN plan VARCHAR(20) NOT NULL DEFAULT 'free'");
+    }
+    if (!wsColNames.has("plan_expires_at")) {
+      await pool.query("ALTER TABLE workspaces ADD COLUMN plan_expires_at TIMESTAMP NULL DEFAULT NULL");
+    }
     if (!wsColNames.has("auto_sync_sipper")) {
       await pool.query(
         "ALTER TABLE workspaces ADD COLUMN auto_sync_sipper BOOLEAN NOT NULL DEFAULT FALSE"
       );
     }
+
+    // 0c. Ensure ai_usage table exists for plan limits & usage tracking
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS ai_usage (
+        id VARCHAR(36) PRIMARY KEY,
+        user_id VARCHAR(36) NOT NULL,
+        usage_date DATE NOT NULL,
+        kind VARCHAR(50) NOT NULL,
+        count INT NOT NULL DEFAULT 1,
+        UNIQUE KEY uq_user_date_kind (user_id, usage_date, kind)
+      ) ${tableSuffix};
+    `);
 
     // 1. slack_channels
     await pool.query(`

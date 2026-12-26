@@ -56,22 +56,22 @@ export default function ActivationModal({ onActivated }) {
       width="max-w-md"
     >
       <form onSubmit={handleActivate} className="p-5 md:p-6 space-y-4">
-        <div className="flex items-center gap-2 p-3 bg-accent/10 border border-accent/20 rounded-xl">
-          <Sparkles size={18} className="text-accent shrink-0" />
-          <div className="text-xs">
+        <div className="flex items-center gap-2.5 p-3.5 bg-panel border border-border rounded-[14px]">
+          <Sparkles size={18} className="text-textPrimary shrink-0" />
+          <div className="text-[13px] leading-[18px]">
             <span className="text-textSecondary">Selected plan: </span>
-            <span className="font-bold text-textPrimary capitalize">{planLabel}</span>
+            <span className="font-semibold text-textPrimary capitalize">{planLabel}</span>
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-textSecondary uppercase tracking-wider mb-1.5">
+          <label className="block text-[13px] leading-[18px] font-medium text-textPrimary mb-1.5">
             Activation Key
           </label>
           <div className="relative">
             <KeyRound
               size={16}
-              className="absolute left-3 top-3 text-textSecondary"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-textSecondary"
             />
             <input
               type="text"
@@ -83,11 +83,11 @@ export default function ActivationModal({ onActivated }) {
               }}
               disabled={loading}
               placeholder="Enter your key (e.g. gauchar...)"
-              className="w-full h-10 pl-9 pr-3 bg-panelAlt border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-accent disabled:opacity-60 font-mono"
+              className="w-full min-h-[44px] pl-10 pr-3.5 bg-panel border border-border rounded-[10px] text-[15px] leading-[20px] text-textPrimary placeholder:text-textSecondary outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:opacity-60 font-mono"
             />
           </div>
           {error && (
-            <div className="flex items-center gap-1.5 mt-2 text-xs text-danger font-medium">
+            <div className="flex items-center gap-1.5 mt-2 text-[13px] leading-[18px] text-danger font-medium">
               <AlertCircle size={14} className="shrink-0" />
               <span>{error}</span>
             </div>
@@ -95,18 +95,18 @@ export default function ActivationModal({ onActivated }) {
         </div>
 
         {/* Razorpay Gateway Placeholder Note */}
-        <div className="p-3 bg-nested/50 border border-border/80 rounded-xl flex items-start gap-2.5">
+        <div className="p-3.5 bg-panel border border-border rounded-[14px] flex items-start gap-2.5">
           <CreditCard size={17} className="text-textSecondary shrink-0 mt-0.5" />
-          <div className="text-xs text-textSecondary leading-relaxed">
+          <div className="text-[13px] leading-[18px] text-textSecondary">
             <span className="font-semibold text-textPrimary">Instant Activation: </span>
             Online payment checkout via Razorpay is coming soon. For now, enter your activation key to unlock Premium immediately.
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border mt-5">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={closeActivationModal}
             disabled={loading}
           >
@@ -115,7 +115,6 @@ export default function ActivationModal({ onActivated }) {
           <Button
             type="submit"
             disabled={loading || !key.trim()}
-            className="flex items-center gap-1.5"
           >
             {loading ? (
               <span className="flex items-center gap-1.5">

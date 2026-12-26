@@ -30,7 +30,7 @@ export const GoogleAuthService = {
    * using Google's official JWKS public keys, audience check, issuer check, and email_verified flag.
    */
   async verifyIdToken(idToken) {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
     if (!clientId) {
       const err = new Error(
         "Google Sign-In is not configured on the server (missing GOOGLE_CLIENT_ID)."
@@ -92,7 +92,7 @@ export const GoogleAuthService = {
    * Verifies a Google OAuth2 access token via Google's tokeninfo + userinfo endpoints.
    */
   async verifyAccessToken(accessToken) {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
     if (!clientId) {
       const err = new Error(
         "Google Sign-In is not configured on the server (missing GOOGLE_CLIENT_ID)."
@@ -116,12 +116,13 @@ export const GoogleAuthService = {
       throw err;
     }
     const info = await infoRes.json();
-    if (info.aud !== clientId && info.azp !== clientId) {
+    const tokenAud = info.aud || info.issued_to;
+    if (tokenAud !== clientId && info.azp !== clientId) {
       const err = new Error("Google token audience mismatch.");
       err.status = 401;
       throw err;
     }
-    if (info.email_verified !== "true" && info.email_verified !== true) {
+    if (info.email_verified === "false" || info.email_verified === false) {
       const err = new Error("Google account email is not verified.");
       err.status = 403;
       throw err;
