@@ -25,13 +25,7 @@ import { initSlackTables } from "./db/slack_init.js";
 import { initCalendarTables } from "./db/calendar_init.js";
 
 
-app.use(cors({
-  origin: [
-    "http://localhost:3000",
-    "https://pulseai.<your-subdomain>.workers.dev" // ya apna custom domain
-  ],
-  credentials: true
-}));
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -78,6 +72,13 @@ app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 app.get("/", (req, res) => {
   res.json({ message: "Pulse backend is running" });
 });
+app.use(cors({
+  origin: [
+    "http://localhost:3000",
+    "https://pulseai.<your-subdomain>.workers.dev" // ya apna custom domain
+  ],
+  credentials: true
+}));
 
 app.use("/api/checklist-items", checklistRoutes);
 app.use("/api/auth", authRoutes);
