@@ -23,7 +23,7 @@ import calendarRoutes from "./routes/calendar.routes.js";
 import { initSocketServer } from "./socket/index.js";
 import { initSlackTables } from "./db/slack_init.js";
 import { initCalendarTables } from "./db/calendar_init.js";
-import cors from "cors";
+
 
 app.use(cors({
   origin: [
