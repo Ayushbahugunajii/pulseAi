@@ -23,7 +23,15 @@ import calendarRoutes from "./routes/calendar.routes.js";
 import { initSocketServer } from "./socket/index.js";
 import { initSlackTables } from "./db/slack_init.js";
 import { initCalendarTables } from "./db/calendar_init.js";
+import cors from "cors";
 
+app.use(cors({
+  origin: [
+    "http://localhost:3000",
+    "https://pulseai.<your-subdomain>.workers.dev" // ya apna custom domain
+  ],
+  credentials: true
+}));
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
