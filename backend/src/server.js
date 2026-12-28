@@ -46,7 +46,7 @@ try {
   console.error("DB init failed:", err);
 }
 
-// ... upar wala cors() rakho, neeche wala duplicate cors() hata do
+
 const ALLOWED_ORIGINS = [
   "http://localhost:5173",
   "http://127.0.0.1:5173",

@@ -1,5 +1,5 @@
 const BASE_URL = (
-  import.meta.env.VITE_API_URL || "https://pulseai-2-wny0.onrender.com"
+  import.meta.env.VITE_API_URL || "https://pulseai-2-wny0.onrender.com/api"
 ).replace(/\/$/, "");
 
 const TOKEN_KEY = "pulse_token";
