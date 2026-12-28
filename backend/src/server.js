@@ -52,8 +52,13 @@ const ALLOWED_ORIGINS = [
   "http://127.0.0.1:5173",
   "http://localhost:4173",
   "http://127.0.0.1:4173",
+
+  "https://pulseai.ayushbahuguna89.workers.dev",
+
   ...(process.env.CORS_ORIGINS
-    ? process.env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
+    ? process.env.CORS_ORIGINS.split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
     : []),
 ];
 
