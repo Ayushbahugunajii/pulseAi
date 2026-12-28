@@ -150,6 +150,10 @@
   }
 }
 
+:root[data-theme="dark"] .startup-loader-asset {
+  filter: invert(1);
+}
+
 /* Solid fallback for users who prefer reduced transparency */
 @media (prefers-reduced-transparency: reduce) {
   .liquid-glass,

@@ -28,8 +28,6 @@ import TemplateTile from "@/components/home/TemplateTile";
 import useAutoTour from "@/hooks/useAutoTour";
 import AiSuggestInput from "@/components/ui/AiSuggestInput";
 import { cx } from "@/lib/utils";
-import { Lottie } from "lottie-react";
-import loadingAnimation from "@/assets/animation/loadingbar.json";
 
 export default function Home() {
   const {
@@ -706,10 +704,10 @@ export default function Home() {
             {loading && (
               <div className="p-3.5 bg-panel rounded-[14px] border border-border flex items-center gap-3 text-[15px] leading-[20px]">
                 <div className="w-8 h-8 shrink-0">
-                  <Lottie
-                    src={loadingAnimation || "/animation/loadingbar.json"}
-                    autoplay
-                    loop
+                  <img
+                    src="/loader.svg"
+                    alt="Loading"
+                    draggable="false"
                     className="w-full h-full"
                     style={{ width: "100%", height: "100%" }}
                   />

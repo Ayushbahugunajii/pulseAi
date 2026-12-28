@@ -1,6 +1,4 @@
 import { useState, useEffect } from "react";
-import { Lottie } from "lottie-react";
-import loadingAnimation from "@/assets/animation/loadingbar.json";
 import TypewriterPulse from "@/components/ui/TypewriterPulse";
 
 export default function StartupLoader({ isAuthReady = true, onComplete }) {
@@ -28,13 +26,19 @@ export default function StartupLoader({ isAuthReady = true, onComplete }) {
         isFading ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      <div className="relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center">
-        <Lottie
-          src={loadingAnimation || "/animation/loadingbar.json"}
-          autoplay
-          loop
-          className="w-full h-full relative z-10"
-          style={{ width: "100%", height: "100%" }}
+      <img
+        src="/logo_full.png"
+        alt="Pulse"
+        draggable="false"
+        className="startup-loader-asset mb-2 h-32 w-32 object-contain"
+      />
+
+      <div className="relative w-32 h-32 flex items-center justify-center">
+        <img
+          src="/loader_black.svg"
+          alt="Loading"
+          draggable="false"
+          className="startup-loader-asset relative z-10 h-full w-full"
         />
       </div>
 

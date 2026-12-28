@@ -1,6 +1,12 @@
 const BASE_URL = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
+
 const TOKEN_KEY = "pulse_token";
 
+const BASE_URL = (
+  import.meta.env.VITE_API_URL || "https://pulseai-2-wny0.onrender.com"
+).replace(/\/$/, "");
+
+const TOKEN_KEY = "pulse_token";
 export const tokenStorage = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token) => localStorage.setItem(TOKEN_KEY, token),

@@ -38,10 +38,15 @@ const server = http.createServer(app);
 // Initialize Socket.IO
 initSocketServer(server);
 
-// Initialize Slack/Sipper & Calendar DB Tables before accepting requests
-await initSlackTables();
-await initCalendarTables();
+// DB init ko safe banao
+try {
+  await initSlackTables();
+  await initCalendarTables();
+} catch (err) {
+  console.error("DB init failed:", err);
+}
 
+// ... upar wala cors() rakho, neeche wala duplicate cors() hata do
 const ALLOWED_ORIGINS = [
   "http://localhost:5173",
   "http://127.0.0.1:5173",

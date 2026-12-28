@@ -37,8 +37,6 @@ import AutomationPanel from "@/components/board/AutomationPanel";
 import CardModal from "@/components/board/CardModal";
 import BoardAiPreviewModal from "@/components/board/BoardAiPreviewModal";
 import AiSuggestInput from "@/components/ui/AiSuggestInput";
-import { Lottie } from "lottie-react";
-import loadingAnimation from "@/assets/animation/loadingbar.json";
 import TypewriterPulse from "@/components/ui/TypewriterPulse";
 
 export default function BoardView() {
@@ -228,10 +226,10 @@ export default function BoardView() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-page select-none">
         <div className="relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center">
-          <Lottie
-            src={loadingAnimation || "/animation/loadingbar.json"}
-            autoplay
-            loop
+          <img
+            src="/loader.svg"
+            alt="Loading"
+            draggable="false"
             className="w-full h-full relative z-10"
             style={{ width: "100%", height: "100%" }}
           />
