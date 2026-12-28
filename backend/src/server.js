@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import http from "http";
+import path from "path";
+import { fileURLToPath } from "url";
 import boardRoutes from "./routes/board.routes.js";
 import listRoutes from "./routes/list.routes.js";
 import cardRoutes from "./routes/card.routes.js";
@@ -15,16 +17,14 @@ import userRoutes from "./routes/user.routes.js";
 import inviteRoutes from "./routes/invite.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import planRoutes from "./routes/plan.routes.js";
-import path from "path";
-import { fileURLToPath } from "url";
 import aiRoutes from "./routes/ai.routes.js";
 import slackRoutes from "./routes/slack.routes.js";
 import calendarRoutes from "./routes/calendar.routes.js";
+import { createCorsOptions } from "./config/cors.js";
 import { initSocketServer } from "./socket/index.js";
+import { verifyDatabaseConnection } from "./db/connection.js";
 import { initSlackTables } from "./db/slack_init.js";
 import { initCalendarTables } from "./db/calendar_init.js";
-
-
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -35,60 +35,46 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 
-// Initialize Socket.IO
+// Initialize Socket.IO with shared CORS origins
 initSocketServer(server);
 
-// DB init ko safe banao
+// Verify DB connection and run idempotent table checks without swallowing failures
+let dbStatus = { ready: false, database: null, error: null };
 try {
+  const activeDb = await verifyDatabaseConnection();
   await initSlackTables();
   await initCalendarTables();
+  dbStatus = { ready: true, database: activeDb, error: null };
+  console.log(`Database connected (${activeDb}) and schema verified.`);
 } catch (err) {
-  console.error("DB init failed:", err);
+  dbStatus = { ready: false, database: null, error: err.message };
+  console.error("Database initialization failed:", err);
 }
 
-
-const ALLOWED_ORIGINS = [
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "http://localhost:4173",
-  "http://127.0.0.1:4173",
-
-  "https://pulseai.ayushbahuguna89.workers.dev",
-
-  ...(process.env.CORS_ORIGINS
-    ? process.env.CORS_ORIGINS.split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : []),
-];
-
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || ALLOWED_ORIGINS.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(null, false);
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-    optionsSuccessStatus: 204,
-  })
-);
+const corsOptions = createCorsOptions();
+app.use(cors(corsOptions));
 app.use(express.json({ limit: "25mb" }));
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 app.get("/", (req, res) => {
-  res.json({ message: "Pulse backend is running" });
+  res.json({
+    message: "Pulse backend is running",
+    database: dbStatus.ready ? "connected" : "error",
+  });
 });
-app.use(cors({
-  origin: [
-    "http://localhost:3000",
-    "https://pulseai.<your-subdomain>.workers.dev" // ya apna custom domain
-  ],
-  credentials: true
-}));
+
+app.get("/api/health", async (req, res) => {
+  try {
+    const activeDb = await verifyDatabaseConnection();
+    return res.json({ status: "ok", database: activeDb });
+  } catch (err) {
+    return res.status(503).json({
+      status: "error",
+      database: "disconnected",
+      error: err.message,
+    });
+  }
+});
 
 app.use("/api/checklist-items", checklistRoutes);
 app.use("/api/auth", authRoutes);

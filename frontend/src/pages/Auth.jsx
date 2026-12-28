@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { CheckSquare, BarChart3, Sparkles, Zap } from "lucide-react";
 import { usePulseStore } from "@/store/usePulseStore";
 import { users } from "@/lib/mockData";
-import { api } from "@/lib/api";
+import { api, BASE_URL } from "@/lib/api";
 import Logo from "@/components/ui/Logo";
 import Field from "@/components/ui/Field";
 import Button from "@/components/ui/Button";
@@ -115,7 +115,7 @@ export default function Auth({ signup = false }) {
 
       if (!clientId) {
         setLocalError(
-          "Google Client ID is not available from backend (http://localhost:5000/api/auth/config). Make sure GOOGLE_CLIENT_ID is in backend/.env and restart the backend server.",
+          `Google Client ID is not available from backend (${BASE_URL}/auth/config). Make sure GOOGLE_CLIENT_ID is configured on the server.`,
         );
         setGoogleBusy(false);
         return;

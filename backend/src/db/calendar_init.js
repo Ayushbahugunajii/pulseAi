@@ -36,6 +36,7 @@ export async function initCalendarTables() {
       ) ${tableSuffix};
     `);
   } catch (err) {
-    console.error("Failed to initialize calendar tables:", err.message);
+    console.error("Failed to initialize calendar tables:", err);
+    throw err;
   }
 }

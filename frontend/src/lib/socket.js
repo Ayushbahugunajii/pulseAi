@@ -1,10 +1,14 @@
 import { io } from "socket.io-client";
+import { BACKEND_ORIGIN } from "@/lib/api";
 
 let socket = null;
 
 export function getSocket() {
   if (!socket) {
-    const target = import.meta.env.VITE_BACKEND_URL || window.location.origin;
+    const target =
+      (import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "") ||
+      BACKEND_ORIGIN ||
+      window.location.origin;
     socket = io(target, {
       withCredentials: true,
       autoConnect: true,

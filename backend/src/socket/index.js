@@ -1,17 +1,14 @@
 import { Server } from "socket.io";
+import { createCorsOptions } from "../config/cors.js";
 
 let ioInstance = null;
 const onlineUsers = new Map(); // userId -> Set of socketIds
 
 export function initSocketServer(httpServer) {
+  const corsOptions = createCorsOptions();
   const io = new Server(httpServer, {
     cors: {
-      origin: [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-      ],
+      origin: corsOptions.origin,
       credentials: true,
       methods: ["GET", "POST", "PATCH", "DELETE"],
     },

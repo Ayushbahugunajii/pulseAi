@@ -1,10 +1,20 @@
+import fs from "fs";
 import multer from "multer";
 import path from "path";
 import { randomUUID } from "crypto";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const avatarsDir = path.join(__dirname, "../../uploads/avatars");
+
+if (!fs.existsSync(avatarsDir)) {
+  fs.mkdirSync(avatarsDir, { recursive: true });
+}
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, "uploads/avatars");
+    cb(null, avatarsDir);
   },
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname);

@@ -1,33 +1,27 @@
-import mysql from 'mysql2/promise';
-import dotenv from 'dotenv';
-dotenv.config();
+import { pool } from "./connection.js";
 
 async function run() {
-  const conn = await mysql.createConnection({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    port: process.env.DB_PORT
-  });
-  
-  const [cols] = await conn.query('SHOW COLUMNS FROM workspaces');
-  const colNames = cols.map(c => c.Field);
-  
-  if (!colNames.includes('plan')) {
-    await conn.query("ALTER TABLE workspaces ADD COLUMN plan VARCHAR(20) NOT NULL DEFAULT 'free'");
-    console.log('Added plan column');
+  const [cols] = await pool.query("SHOW COLUMNS FROM workspaces");
+  const colNames = cols.map((c) => c.Field);
+
+  if (!colNames.includes("plan")) {
+    await pool.query(
+      "ALTER TABLE workspaces ADD COLUMN plan VARCHAR(20) NOT NULL DEFAULT 'free'"
+    );
+    console.log("Added plan column");
   } else {
-    console.log('plan column already exists');
+    console.log("plan column already exists");
   }
-  if (!colNames.includes('plan_expires_at')) {
-    await conn.query("ALTER TABLE workspaces ADD COLUMN plan_expires_at TIMESTAMP NULL DEFAULT NULL");
-    console.log('Added plan_expires_at column');
+  if (!colNames.includes("plan_expires_at")) {
+    await pool.query(
+      "ALTER TABLE workspaces ADD COLUMN plan_expires_at TIMESTAMP NULL DEFAULT NULL"
+    );
+    console.log("Added plan_expires_at column");
   } else {
-    console.log('plan_expires_at column already exists');
+    console.log("plan_expires_at column already exists");
   }
 
-  await conn.query(`
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS ai_usage (
       id CHAR(36) PRIMARY KEY,
       user_id CHAR(36) NOT NULL,
@@ -38,11 +32,13 @@ async function run() {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )
   `);
-  console.log('ai_usage table ready');
+  console.log("ai_usage table ready");
 
-  const [testRows] = await conn.query('SELECT id, name, plan, plan_expires_at FROM workspaces LIMIT 3');
-  console.log('Workspaces sample:', testRows);
-  await conn.end();
+  const [testRows] = await pool.query(
+    "SELECT id, name, plan, plan_expires_at FROM workspaces LIMIT 3"
+  );
+  console.log("Workspaces sample:", testRows);
+  await pool.end();
 }
 
 run().catch((err) => {

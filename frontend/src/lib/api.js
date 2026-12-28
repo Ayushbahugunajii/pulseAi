@@ -1,7 +1,13 @@
-const BASE_URL = (
-  import.meta.env.VITE_API_URL || "https://pulseai-2-wny0.onrender.com"
-  
+const RAW_API_URL = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "/api" : "https://pulseai-2-wny0.onrender.com/api")
 ).replace(/\/$/, "");
+
+export const BASE_URL = RAW_API_URL.endsWith("/api")
+  ? RAW_API_URL
+  : `${RAW_API_URL}/api`;
+
+export const BACKEND_ORIGIN = BASE_URL.replace(/\/api$/, "");
 
 const TOKEN_KEY = "pulse_token";
 export const tokenStorage = {
@@ -26,7 +32,7 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
     });
   } catch {
     throw new Error(
-      "Cannot reach the backend server (port 5000). Please make sure the backend server is running."
+      `Cannot reach the backend server (${BACKEND_ORIGIN || "API"}). Please check your connection or make sure the server is running.`,
     );
   }
 
@@ -34,7 +40,7 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   if (!res.ok) {
     const fallbackMsg =
       res.status >= 502 || (res.status === 500 && !data.error)
-        ? "Backend server is unreachable or returned an empty error. Check that the backend server (port 5000) is running."
+        ? "Backend server is unreachable or returned an empty error. Please try again in a moment."
         : `Request failed (${res.status})`;
     const err = new Error(data.error || fallbackMsg);
     err.status = res.status;
@@ -84,7 +90,8 @@ export const api = {
 
   // --- Lists ---
   createList: (payload) => request("/lists", { method: "POST", body: payload }),
-  getLists: (boardId) => request(`/boards/${boardId}/full`).then((b) => b.lists || []),
+  getLists: (boardId) =>
+    request(`/boards/${boardId}/full`).then((b) => b.lists || []),
   renameList: (listId, name) =>
     request(`/lists/${listId}/rename`, { method: "PATCH", body: { name } }),
   deleteList: (listId) => request(`/lists/${listId}`, { method: "DELETE" }),
@@ -246,11 +253,12 @@ export const api = {
   createBoardSlackChannel: (boardId) =>
     request("/slack/board-channel", { method: "POST", body: { boardId } }),
   toggleSlackAutoSync: (workspaceId, enabled) =>
-    request("/slack/auto-sync", { method: "POST", body: { workspaceId, enabled } }),
-  getOrCreateSlackDM: (body) =>
-    request("/slack/dm", { method: "POST", body }),
-  createSlackGroup: (body) =>
-    request("/slack/group", { method: "POST", body }),
+    request("/slack/auto-sync", {
+      method: "POST",
+      body: { workspaceId, enabled },
+    }),
+  getOrCreateSlackDM: (body) => request("/slack/dm", { method: "POST", body }),
+  createSlackGroup: (body) => request("/slack/group", { method: "POST", body }),
   getChannelMembers: (channelId) =>
     request(`/slack/channels/${channelId}/members`),
   inviteToSlackChannel: (channelId, inviteeUserId) =>
@@ -272,19 +280,24 @@ export const api = {
     request(`/slack/block/${targetUserId}`, { method: "DELETE" }),
   getSlackMessages: (channelId, params = {}) => {
     const qs = new URLSearchParams(params).toString();
-    return request(`/slack/channels/${channelId}/messages${qs ? `?${qs}` : ""}`);
+    return request(
+      `/slack/channels/${channelId}/messages${qs ? `?${qs}` : ""}`,
+    );
   },
   sendSlackMessage: async (channelId, formData) => {
     const token = tokenStorage.get();
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    const res = await fetch(`${BASE_URL}/slack/channels/${channelId}/messages`, {
-      method: "POST",
-      headers,
-      body: formData,
-      credentials: "include",
-    });
+    const res = await fetch(
+      `${BASE_URL}/slack/channels/${channelId}/messages`,
+      {
+        method: "POST",
+        headers,
+        body: formData,
+        credentials: "include",
+      },
+    );
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Failed to send message");
     return data;
@@ -297,12 +310,13 @@ export const api = {
     request(`/slack/messages/${messageId}/reactions`, { method: "POST", body }),
   toggleSlackPin: (messageId) =>
     request(`/slack/messages/${messageId}/pin`, { method: "POST" }),
-  getSlackPins: (channelId) =>
-    request(`/slack/channels/${channelId}/pins`),
+  getSlackPins: (channelId) => request(`/slack/channels/${channelId}/pins`),
   markSlackRead: (channelId, body) =>
     request(`/slack/channels/${channelId}/read`, { method: "POST", body }),
   searchSlack: (workspaceId, q, userId) =>
-    request(`/slack/workspace/${workspaceId}/search?q=${encodeURIComponent(q)}&userId=${userId}`),
+    request(
+      `/slack/workspace/${workspaceId}/search?q=${encodeURIComponent(q)}&userId=${userId}`,
+    ),
   convertSlackToTask: (body) =>
     request("/slack/convert-to-task", { method: "POST", body }),
   shareSlackTask: (body) =>

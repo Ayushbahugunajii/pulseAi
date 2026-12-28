@@ -33,7 +33,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { usePulseStore } from "@/store/usePulseStore";
-import { api } from "@/lib/api";
+import { api, BACKEND_ORIGIN } from "@/lib/api";
 import { getSocket, disconnectSocket } from "@/lib/socket";
 import SipperLogo from "@/components/ui/SipperLogo";
 import {
@@ -1613,22 +1613,26 @@ export default function SipperWorkspace({ isModal = false, onClose }) {
 
                           {!senderBlocked && msg.file_url && (
                             <div className="mt-2 max-w-md">
-                              {msg.file_type?.startsWith("image/") ? (
+                              {(() => {
+                                const fileHref = msg.file_url.startsWith("http")
+                                  ? msg.file_url
+                                  : `${BACKEND_ORIGIN}${msg.file_url}`;
+                                return msg.file_type?.startsWith("image/") ? (
                                 <a
-                                  href={`${import.meta.env.VITE_BACKEND_URL || ""}${msg.file_url}`}
+                                  href={fileHref}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="block rounded-lg overflow-hidden border border-white/10"
                                 >
                                   <img
-                                    src={`${import.meta.env.VITE_BACKEND_URL || ""}${msg.file_url}`}
+                                    src={fileHref}
                                     alt={msg.file_name}
                                     className="max-h-60 max-w-full object-contain bg-black/40"
                                   />
                                 </a>
                               ) : (
                                 <a
-                                  href={`${import.meta.env.VITE_BACKEND_URL || ""}${msg.file_url}`}
+                                  href={fileHref}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="flex items-center gap-3 p-2.5 rounded-lg border border-white/10 bg-[#141922] hover:bg-[#19202C] transition-colors"
@@ -1646,7 +1650,8 @@ export default function SipperWorkspace({ isModal = false, onClose }) {
                                   </div>
                                   <Download size={14} className="text-zinc-400" />
                                 </a>
-                              )}
+                              );
+                              })()}
                             </div>
                           )}
 

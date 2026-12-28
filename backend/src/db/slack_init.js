@@ -193,6 +193,7 @@ export async function initSlackTables() {
 
     console.log("Sipper/Slack & Auth tables verified / initialized successfully.");
   } catch (err) {
-    console.error("Failed to initialize database tables:", err);
+    console.error("Failed to initialize Slack/Auth database tables:", err);
+    throw err;
   }
 }
